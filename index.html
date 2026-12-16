@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2346b5">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Underfoot">
 <title>Underfoot</title>
-<meta name="description" content="Underfoot shows the hidden stories of the places around you: streets, rivers, buildings and old land, pulled from Wikipedia and turned into questions.">
+<meta name="description" content="Dig down through the ground you're standing on: the name of your street, the stories of the last centuries, the people who were here before the maps, and the rock beneath it all.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -22,242 +23,483 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 h1,h2,h3{font-family:Sora,Inter,sans-serif;line-height:1.08;margin:0}
 button{font:inherit;cursor:pointer;color:inherit}
 button:focus-visible,a:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
-#app{display:grid;grid-template-rows:auto minmax(0,42vh) minmax(0,1fr);height:100dvh}
-header{background:var(--blue);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:10px}
-header h1{font-size:24px;font-weight:800;letter-spacing:-.01em}
-header .sp{flex:1}
-header button{background:rgba(255,255,255,.14);border:0;border-radius:22px;min-height:40px;padding:0 14px;color:#fff;font-weight:600;font-size:14px}
-#map{background:var(--blue2)}
-.leaflet-container{font:inherit}
-#sheet{display:flex;flex-direction:column;border-top:1px solid var(--line);background:var(--bg)}
-#status{padding:12px 16px 4px;color:var(--mute);font-size:14px}
-#chips{display:flex;gap:8px;overflow-x:auto;padding:8px 16px 10px;scrollbar-width:none}
-#chips button{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:20px;min-height:36px;padding:0 13px;font-size:14px;font-weight:600}
-#chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#chips i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
-#list{overflow-y:auto;padding:0 16px calc(env(safe-area-inset-bottom) + 24px)}
-.card{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
-.meta{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);font-weight:500}
+#app{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100dvh}
+main{position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow-y:auto;display:none}
+.view.on{display:block}
+nav{display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;min-height:56px;font-weight:600;font-size:14px;color:var(--mute)}
+nav button[aria-current=page]{color:var(--blue)}
+nav button[aria-current=page]::before{content:'';display:block;width:28px;height:3px;border-radius:2px;background:var(--coral);margin:0 auto 5px}
+
+/* ---- dig ---- */
+.sky{background:linear-gradient(180deg,#2346b5,#3d6be0);color:#fff;padding:calc(env(safe-area-inset-top) + 18px) 18px 26px;position:relative}
+.sky .brand{font-family:Sora;font-weight:800;font-size:15px;opacity:.85;display:flex;align-items:center;gap:10px}
+.sky .brand button{margin-left:auto;background:rgba(255,255,255,.16);border:0;border-radius:20px;min-height:38px;padding:0 14px;color:#fff;font-weight:600;font-size:13px}
+.sky .you{font-size:15px;opacity:.85;margin-top:22px}
+.sky h1{font-size:clamp(32px,9vw,52px);font-weight:800;letter-spacing:-.02em;margin:4px 0 8px}
+.sky .facts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;opacity:.9}
+.sky .scroll-cue{margin-top:20px;font-weight:600;font-size:14px;color:#ffd2c7}
+.ground{height:22px;background:repeating-linear-gradient(90deg,#4f7d3a 0 6px,#5d9145 6px 11px);border-bottom:3px solid #6b4a2b}
+.band{padding:26px 18px 30px;position:relative}
+.band .lbl{font-size:13px;font-weight:600;opacity:.75}
+.band h2{font-size:clamp(26px,7vw,36px);font-weight:800;margin:2px 0 6px;letter-spacing:-.01em}
+.band .sub{opacity:.82;margin-bottom:16px;max-width:60ch}
+.band.dark{color:#f6efe6}
+.band .stories{display:grid;gap:10px;max-width:760px}
+.band .none{opacity:.7;font-style:italic}
+.band+.band{border-top:2px dashed rgba(0,0,0,.12)}
+.card{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:0;border-radius:16px;padding:14px 16px;box-shadow:0 2px 10px rgba(40,20,0,.12);text-decoration:none}
+.meta{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);font-weight:500;flex-wrap:wrap}
 .tag{color:#fff;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600}
-.meta .seen{margin-left:auto;color:var(--life);font-weight:600}
+.yr{font-family:Sora;font-weight:700;color:var(--ink)}
+.seen{margin-left:auto;color:var(--life);font-weight:600}
 .hook{font-family:Sora,sans-serif;font-weight:600;font-size:17px;line-height:1.3;margin-top:6px}
-.mystery{background:var(--blue);color:#fff;border:0;padding:18px}
-.mystery .meta{color:rgba(255,255,255,.8)}
+.reveal .ans{display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-family:Inter;font-weight:400;font-size:15px;line-height:1.5}
+.reveal.open .ans{display:block}
+.reveal .tap{font-size:13px;color:var(--coral);font-weight:600;margin-top:6px}
+.reveal.open .tap{display:none}
+.mystery{background:var(--coral);color:#fff;padding:18px}
+.mystery .meta{color:rgba(255,255,255,.9)}
 .mystery .hook{font-size:20px}
-.mystery .cta{margin-top:10px;font-size:14px;font-weight:600;color:#ffd2c7}
-#detail{position:fixed;inset:0;background:var(--bg);overflow-y:auto;transform:translateY(100%);transition:transform .28s ease;z-index:1000;padding-bottom:calc(env(safe-area-inset-bottom) + 30px)}
-#detail.open{transform:none}
-#detail .img{height:34vh;background:var(--blue2) center/cover no-repeat;position:relative}
-#detail .close{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:22px;min-height:44px;padding:0 16px;font-weight:600}
+.mystery .go{display:inline-flex;align-items:center;margin-top:12px;background:#fff;color:var(--coral);border-radius:22px;min-height:42px;padding:0 16px;font-weight:700;font-size:15px}
+.rock{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:760px}
+.rock .big{font-family:Sora;font-weight:800;font-size:clamp(40px,12vw,64px);line-height:1;color:#ffb38f}
+.rock .story{font-family:Sora;font-weight:600;font-size:20px;line-height:1.3}
+.rock .small{font-size:14px;opacity:.8}
+.bedrock{padding:40px 18px 60px;text-align:center;color:#c9b8a8;font-size:14px}
+.bedrock button{margin-top:12px;background:transparent;border:1.5px solid #c9b8a8;color:#f6efe6;border-radius:22px;min-height:44px;padding:0 18px;font-weight:600}
+#gauge{position:sticky;top:calc(env(safe-area-inset-top) + 10px);z-index:5;height:0;display:flex;justify-content:flex-end;padding-right:12px;pointer-events:none}
+#gauge span{background:rgba(20,15,10,.82);color:#fff;border-radius:16px;padding:5px 12px;font-size:13px;font-weight:600;font-family:Sora;opacity:0;transition:opacity .25s}
+#gauge.show span{opacity:1}
+.loading{opacity:.7;font-size:14px}
+.demo{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.demo button{border:0;background:#fff;color:var(--blue);border-radius:20px;min-height:42px;padding:0 15px;font-weight:600;font-size:14px}
+
+/* ---- map ---- */
+#map{position:absolute;inset:0}
+#digHere{position:absolute;z-index:500;left:50%;transform:translateX(-50%);bottom:18px;background:var(--coral);color:#fff;border:0;border-radius:26px;min-height:50px;padding:0 22px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.pin{width:16px;height:16px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.me{width:18px;height:18px;border-radius:50%;background:var(--coral);border:3px solid #fff;box-shadow:0 0 0 6px rgba(255,90,54,.25)}
+
+/* ---- journal ---- */
+#journal{padding:calc(env(safe-area-inset-top) + 20px) 16px 40px}
+#journal h2{font-size:32px}
+#journal .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+#journal .stat{background:var(--card);border-radius:16px;padding:14px;border:1px solid var(--line)}
+#journal .stat b{display:block;font-family:Sora;font-size:34px;color:var(--coral);line-height:1.1}
+#journal .list{display:grid;gap:10px}
+.layerbar{display:flex;gap:4px;margin-top:6px}
+.layerbar i{flex:1;height:10px;border-radius:3px;opacity:.25}
+.layerbar i.got{opacity:1}
+
+/* ---- overlays ---- */
+.sheet{position:fixed;inset:0;background:var(--bg);overflow-y:auto;transform:translateY(100%);transition:transform .28s ease;z-index:1000;padding-bottom:calc(env(safe-area-inset-bottom) + 30px)}
+.sheet.open{transform:none}
+#detail .img{height:36vh;background:var(--blue2) center/cover no-repeat;position:relative}
+.close{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:22px;min-height:44px;padding:0 16px;font-weight:600;z-index:2}
 #detail .body{padding:18px 18px 0;max-width:680px;margin:0 auto}
 #detail h2{font-size:32px;font-weight:800;margin:8px 0 4px}
 #detail .desc{color:var(--mute);margin-bottom:14px}
 #detail .q{background:var(--blue2);border-left:4px solid var(--coral);padding:12px 14px;border-radius:8px;font-family:Sora,sans-serif;font-weight:600;margin-bottom:16px}
+#detail .fact{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+#detail .fact b{min-width:8em;color:var(--mute);font-weight:600}
 #detail p{margin:0 0 14px}
-.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
-.actions a,.actions button{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:24px;font-weight:600;text-decoration:none;border:0}
-.actions a{background:var(--blue);color:#fff}
-.actions button{background:var(--card);border:1.5px solid var(--line)}
-#journal{position:fixed;inset:0;background:var(--bg);z-index:1001;overflow-y:auto;transform:translateY(100%);transition:transform .28s ease;padding:calc(env(safe-area-inset-top) + 16px) 16px 40px}
-#journal.open{transform:none}
-#journal h2{font-size:30px;margin-bottom:4px}
-#journal .top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-#journal .top button{margin-left:auto;border:1.5px solid var(--line);background:var(--card);border-radius:22px;min-height:44px;padding:0 16px;font-weight:600}
-.big{font-family:Sora,sans-serif;font-size:44px;font-weight:800;color:var(--coral);line-height:1}
-.empty{color:var(--mute);padding:20px 0}
-.demo{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.demo button{border:1.5px solid var(--blue);color:var(--blue);background:transparent;border-radius:20px;min-height:40px;padding:0 14px;font-weight:600;font-size:14px}
-.pin{width:16px;height:16px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-.me{width:18px;height:18px;border-radius:50%;background:var(--coral);border:3px solid #fff;box-shadow:0 0 0 6px rgba(255,90,54,.25)}
-@media(min-width:900px){#app{grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr) 440px}header{grid-column:1/-1}#sheet{border-top:0;border-left:1px solid var(--line)}}
-@media(prefers-reduced-motion:reduce){#detail,#journal{transition:none}}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.actions a,.actions button{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border-radius:24px;font-weight:600;text-decoration:none;border:0;color:#fff;background:var(--blue)}
+#hunt{color:#fff;display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(env(safe-area-inset-top) + 70px) 22px 40px;transition:transform .28s ease,background-color 1s}
+#hunt .heat{font-family:Sora;font-weight:800;font-size:clamp(36px,11vw,56px);line-height:1}
+#hunt .dist{font-size:18px;margin-top:8px;opacity:.92}
+#hunt .arrow{width:min(62vw,280px);aspect-ratio:1;margin:28px 0;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;position:relative}
+#hunt .arrow svg{width:62%;transition:transform .2s linear}
+#hunt .arrow .n{position:absolute;top:8px;font-size:12px;font-weight:700;opacity:.7}
+#hunt .clue{font-family:Sora;font-weight:600;font-size:18px;max-width:30ch;line-height:1.35}
+#hunt .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:22px}
+#hunt .row button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:24px;min-height:46px;padding:0 18px;font-weight:600}
+#hunt .row button.primary{background:#fff;color:#c2361b}
+#hunt .note{font-size:13px;opacity:.75;margin-top:16px;max-width:34ch}
+@media(prefers-reduced-motion:reduce){.sheet,#hunt,#hunt .arrow svg{transition:none}}
 </style>
 </head>
 <body>
 <div id="app">
-  <header>
-    <h1>Underfoot</h1><span class="sp"></span>
-    <button id="locate">Where am I?</button>
-    <button id="openJ">Journal</button>
-  </header>
-  <div id="map"></div>
-  <section id="sheet">
-    <div id="status">Finding where you're standing…</div>
-    <div id="chips"></div>
-    <div id="list"></div>
-  </section>
+  <main>
+    <section class="view on" id="dig" aria-label="Dig"></section>
+    <section class="view" id="mapv" aria-label="Map"><div id="map"></div><button id="digHere">Dig here</button></section>
+    <section class="view" id="journal" aria-label="Journal"></section>
+  </main>
+  <nav>
+    <button data-v="dig" aria-current="page">Dig</button>
+    <button data-v="mapv">Map</button>
+    <button data-v="journal">Journal</button>
+  </nav>
 </div>
-<div id="detail" role="dialog" aria-modal="true" aria-label="Place story"></div>
-<div id="journal" role="dialog" aria-modal="true" aria-label="Journal"></div>
+<div id="detail" class="sheet" role="dialog" aria-modal="true" aria-label="Place story"></div>
+<div id="hunt" class="sheet" role="dialog" aria-modal="true" aria-label="Hunt"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
-const API='https://en.wikipedia.org/w/api.php';
+const WP='https://en.wikipedia.org/w/api.php',WD='https://www.wikidata.org/w/api.php';
+const NOW=new Date().getFullYear();
 const CATS={
   water:{label:'Water',color:'var(--water)',re:/\b(river|creek|lake|spring|springs|bay|stream|pond|swamp|marsh|canal|bayou|sinkhole|aquifer|waterfall|harbor|harbour|estuary|reservoir|dam)\b/i},
-  land:{label:'Old land',color:'var(--land)',re:/\b(native|indigenous|tribe|tribal|apalachee|creek nation|seminole|muscogee|mound|mounds|archaeolog\w*|prehistoric|mission|first nations|aboriginal|treaty|burial)\b/i},
-  name:{label:'Names',color:'var(--name)',re:/\b(street|road|avenue|boulevard|highway|trail|named (after|for)|parkway|route|lane|plaza|square)\b/i},
-  past:{label:'The past',color:'var(--past)',re:/\b(historic|history|national register|built in|demolished|former|formerly|civil war|plantation|cemetery|battle|founded|18\d\d|17\d\d|ruins|abandoned)\b/i},
+  land:{label:'Old land',color:'var(--land)',re:/\b(native|indigenous|tribe|tribal|apalachee|seminole|muscogee|mound|mounds|archaeolog\w*|prehistoric|first nations|aboriginal|burial|pueblo)\b/i},
+  name:{label:'Names',color:'var(--name)',re:/\b(street|road|avenue|boulevard|highway|named (after|for)|parkway|lane|plaza|square)\b/i},
+  past:{label:'The past',color:'var(--past)',re:/\b(historic|national register|built in|demolished|former|formerly|civil war|plantation|cemetery|battle|founded|ruins|abandoned|mission)\b/i},
   life:{label:'Living things',color:'var(--life)',re:/\b(park|forest|garden|preserve|reserve|wildlife|tree|trees|nature|habitat|oak|botanical|refuge)\b/i},
 };
-const ORDER=['water','land','name','past','life'];
-// sentences that tend to provoke a "wait, really?"
-const INTRIGUE=/\b(named (after|for)|originally|once|formerly|legend|mystery|myster\w+|haunted|oldest|first|only|lost|buried|abandoned|destroyed|burned|rumou?r\w*|secret|unknown|disappear\w*|ancient|believed|nicknamed|meaning|means|demolished|moved|rediscovered|controvers\w*|unusual)\b/i;
+const ORDER=['land','water','name','past','life'];
+const INTRIGUE=/\b(named (after|for)|originally|once|formerly|legend|myster\w*|haunted|oldest|first|only|lost|buried|abandoned|destroyed|burned|rumou?r\w*|secret|unknown|disappear\w*|ancient|believed|nicknamed|meaning|means|demolished|moved|rediscovered|controvers\w*|unusual|executed|slaves?|enslaved|fire|flood|hurricane)\b/i;
+// the layers, top to bottom. colors are the ground itself.
+const BANDS=[
+  {k:'all', lbl:'All around you',  t:'Right here, right now',  sub:'Places nearby whose age the record doesn\'t say.', bg:'#f3e7cc',dark:false,depth:'Surface'},
+  {k:'modern',lbl:'1950 to now',   t:'Within living memory',   sub:'Someone alive today remembers when these began.',  bg:'#e8cf9c',dark:false,depth:'1950s → now'},
+  {k:'c20',  lbl:'1900 to 1949',   t:'Your great-grandparents\' time', sub:'',bg:'#d9b077',dark:false,depth:'1900s'},
+  {k:'c19',  lbl:'1800 to 1899',   t:'The 1800s',              sub:'',bg:'#c48a55',dark:true,depth:'1800s'},
+  {k:'early',lbl:'Before 1800',    t:'Older than the country around it', sub:'',bg:'#a5683e',dark:true,depth:'Before 1800'},
+  {k:'before',lbl:'Before the maps',t:'Who was here first',    sub:'Long before the street names, this land had other names, and other people.',bg:'#7a4428',dark:true,depth:'Centuries to millennia ago'},
+];
+const ROCK=[
+  [/limestone|carbonate|chalk|dolomite|reef|coral|marl|coquina/i,'the floor of a warm, shallow sea'],
+  [/basalt|tephrite|tuff|volcan|andesite|rhyolite|lava|pyroclastic|basanite/i,'shaped by a volcano'],
+  [/till|glacial|moraine|drift|outwash/i,'the edge of a glacier'],
+  [/granite|diorite|gabbro|plutonic|intrusive|granodiorite/i,'molten rock, slowly cooling miles underground'],
+  [/schist|gneiss|metamorph|slate|marble|quartzite/i,'rock being crushed and baked deep in the earth'],
+  [/alluvium|fluvial|gravel|terrace/i,'the bed of a wandering river'],
+  [/sandstone|sand|dune/i,'sandy shores, dunes, or riverbeds'],
+  [/shale|mudstone|clay|silt|mud/i,'quiet, muddy water'],
+];
 
-let map,meLayer,pinLayer,places=[],filter='all',here=null;
+let map,meLayer,pinLayer,here=null,place={},rock=null,elev=null,places=[],busy=0,mystery=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 let journal=store.get('uf-journal',{});
 
-function catOf(p){
-  const txt=(p.title+' '+(p.description||'')+' '+(p.extract||'').slice(0,600));
-  const head=(p.title+' '+(p.description||''));
-  for(const k of ORDER) if(CATS[k].re.test(head)) return k;
-  for(const k of ORDER) if(CATS[k].re.test(txt)) return k;
-  return 'misc';
+async function api(base,params){
+  const u=new URL(base);Object.entries({format:'json',origin:'*',...params}).forEach(([k,v])=>u.searchParams.set(k,v));
+  const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json();
 }
-function sentences(t){return (t||'').replace(/\s+/g,' ').match(/[^.!?]+[.!?]+(\s|$)/g)?.map(s=>s.trim())||[]}
-function hookOf(p){
-  const ss=sentences(p.extract);
-  const hit=ss.slice(1).find(s=>INTRIGUE.test(s)&&s.length<240) || ss.find(s=>INTRIGUE.test(s)&&s.length<240);
-  const hide=s=>{
-    const base=p.title.replace(/\s*\(.*\)$/,'').split(',')[0];
-    return s.split(base).join('This place').replace(/^(The |A )?This place/,'This place');
-  };
-  if(hit){p.intrigue=true;return hide(hit)}
-  if(p.description) return `What's the story of this ${p.description.replace(/^(a|an|the) /i,'')}?`;
-  if(ss[1]) return hide(ss[1]);
-  return 'Something here has a story. Tap to find out.';
-}
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+const sentences=t=>(t||'').replace(/==+[^=]+==+/g,' ').replace(/\s+/g,' ').match(/[^.!?]+[.!?]+(?=\s|$)/g)?.map(s=>s.trim())||[];
 function dist(a,b){const R=6371e3,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r;
   const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 function bearing(a,b){const r=Math.PI/180,y=Math.sin((b.lon-a.lon)*r)*Math.cos(b.lat*r),
   x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos((b.lon-a.lon)*r);
   return (Math.atan2(y,x)/r+360)%360}
-const DIRS=['N','NE','E','SE','S','SW','W','NW'];
-function fmtDist(m){return m<1000?`${Math.round(m/10)*10} m`:`${(m/1000).toFixed(m<10000?1:0)} km`}
-function where(p){return `${fmtDist(p.dist)} ${DIRS[Math.round(p.bear/45)%8]}`}
+const DIRS=['north','northeast','east','southeast','south','southwest','west','northwest'];
+const fmtDist=m=>m<1000?`${Math.round(m/10)*10} m`:`${(m/1000).toFixed(m<10000?1:0)} km`;
+const where=p=>`${fmtDist(p.dist)} ${DIRS[Math.round(p.bear/45)%8]}`;
+const fmtYear=y=>y<0?`${-y} BCE`:String(y);
+const color=c=>c==='misc'?'var(--misc)':CATS[c].color;
+const label=c=>c==='misc'?'Other':CATS[c].label;
 
-async function wiki(params){
-  const u=new URL(API);Object.entries({format:'json',origin:'*',...params}).forEach(([k,v])=>u.searchParams.set(k,v));
-  const r=await fetch(u);if(!r.ok)throw new Error('Wikipedia '+r.status);return r.json();
+/* ---------- places ---------- */
+function catOf(p){
+  const head=p.title+' '+(p.description||''),txt=head+' '+(p.extract||'').slice(0,600);
+  for(const k of ORDER) if(CATS[k].re.test(head)) return k;
+  for(const k of ORDER) if(CATS[k].re.test(txt)) return k;
+  return 'misc';
 }
-async function load(lat,lon){
-  here={lat,lon};
-  $('#status').textContent='Listening for stories nearby…';
-  $('#list').innerHTML='';
-  meLayer.clearLayers();
-  L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]})}).addTo(meLayer);
-  map.setView([lat,lon],15);
+function yearOf(p){
+  if(p.wdYear!=null) return p.wdYear;
+  const m=(p.extract||'').slice(0,1500).match(/\b(1[0-9]{3}|20[0-2][0-9])\b/g);
+  if(!m) return null;
+  const ys=m.map(Number).filter(y=>y<=NOW);return ys.length?Math.min(...ys):null;
+}
+function eraOf(p){
+  if((p.cat==='land'&&(p.year==null||p.year<1800))||(p.year!=null&&p.year<1500)) return 'before';
+  if(p.year==null) return 'all';
+  return p.year>=1950?'modern':p.year>=1900?'c20':p.year>=1800?'c19':'early';
+}
+function hookOf(p){
+  const base=p.title.replace(/\s*\(.*\)$/,'').split(',')[0];
+  const hide=s=>s.split(base).join('This place').replace(/^(The |A )?This place/,'This place');
+  if(p.gone) {p.intrigue=true;return `This place is gone. It stopped existing in ${fmtYear(p.gone)}. What was it?`}
+  const ss=sentences(p.extract);
+  const hit=ss.slice(1).find(s=>INTRIGUE.test(s)&&s.length<240)||ss.find(s=>INTRIGUE.test(s)&&s.length<240);
+  if(hit){p.intrigue=true;return hide(hit)}
+  if(p.namedAfter){p.intrigue=true;return `This ${p.description?p.description.replace(/^(a|an|the) /i,''):'place'} is named after someone or something. Guess who, then tap.`}
+  if(p.description) return `What's the story of this ${p.description.replace(/^(a|an|the) /i,'')}?`;
+  return ss[1]?hide(ss[1]):'Something here has a story.';
+}
+async function loadPlaces(){
+  const g=await api(WP,{action:'query',list:'geosearch',gscoord:`${here.lat}|${here.lon}`,gsradius:10000,gslimit:70});
+  const geo=g.query?.geosearch||[],ids=geo.map(x=>x.pageid),info={};
+  await Promise.all(Array.from({length:Math.ceil(ids.length/20)},(_,i)=>
+    api(WP,{action:'query',pageids:ids.slice(i*20,i*20+20).join('|'),prop:'extracts|description|pageimages|pageprops',
+      ppprop:'wikibase_item',exintro:1,explaintext:1,exlimit:20,piprop:'thumbnail',pithumbsize:800,pilimit:20})
+      .then(d=>Object.assign(info,d.query?.pages||{}))));
+  let list=geo.map(x=>({...info[x.pageid],...x})).filter(p=>p.extract&&!/^(Arrest|Murder|Death|Killing|Shooting|Assassination) of /.test(p.title));
+  // wikidata facts: when it began, when it ended, who it's named after
   try{
-    const g=await wiki({action:'query',list:'geosearch',gscoord:`${lat}|${lon}`,gsradius:10000,gslimit:60});
-    const geo=g.query?.geosearch||[];
-    const ids=geo.map(x=>x.pageid);
-    const info={};
-    for(let i=0;i<ids.length;i+=20){
-      const d=await wiki({action:'query',pageids:ids.slice(i,i+20).join('|'),prop:'extracts|description|pageimages',
-        exintro:1,explaintext:1,exlimit:20,piprop:'thumbnail',pithumbsize:800,pilimit:20});
-      Object.assign(info,d.query?.pages||{});
-    }
-    places=geo.map(x=>{const p={...x,...(info[x.pageid]||{})};p.lat=x.lat;p.lon=x.lon;
-      p.dist=dist(here,p);p.bear=bearing(here,p);p.cat=catOf(p);p.hook=hookOf(p);return p})
-      .filter(p=>p.extract&&!/^(Arrest|Murder|Death|Killing|Shooting) of /.test(p.title));
-    render();
-  }catch(e){
-    $('#status').textContent="Couldn't reach Wikipedia. Check your connection and tap “Where am I?” again.";
+    const qs=list.map(p=>p.pageprops?.wikibase_item).filter(Boolean),ent={};
+    for(let i=0;i<qs.length;i+=50){const d=await api(WD,{action:'wbgetentities',ids:qs.slice(i,i+50).join('|'),props:'claims'});Object.assign(ent,d.entities)}
+    const t=(c,p)=>{const v=c[p]?.[0]?.mainsnak?.datavalue?.value;return v?.time?parseInt(v.time):null};
+    const named=new Set();
+    list.forEach(p=>{const c=ent[p.pageprops?.wikibase_item]?.claims;if(!c)return;
+      p.wdYear=t(c,'P571')??t(c,'P1619')??t(c,'P580');p.gone=t(c,'P576')??t(c,'P3999');
+      const n=c.P138?.[0]?.mainsnak?.datavalue?.value?.id;if(n){p.namedAfter=n;named.add(n)}});
+    if(named.size){const d=await api(WD,{action:'wbgetentities',ids:[...named].slice(0,50).join('|'),props:'labels|descriptions',languages:'en'});
+      list.forEach(p=>{const e=d.entities?.[p.namedAfter];if(e)p.namedAfterLabel=e.labels?.en?.value+(e.descriptions?.en?` (${e.descriptions.en.value})`:'')})}
+  }catch{}
+  list.forEach(p=>{p.dist=dist(here,p);p.bear=bearing(here,p);p.cat=catOf(p);p.year=yearOf(p);p.era=eraOf(p);p.hook=hookOf(p)});
+  places=list;
+}
+
+/* ---------- where you're standing ---------- */
+async function loadPlace(){
+  const nm='https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=en';
+  const road=await getJSON(`${nm}&lat=${here.lat}&lon=${here.lon}&zoom=17`);
+  const a=road.address||{};
+  place.road=a.road||a.pedestrian||a.footway||road.name||'';
+  place.town=a.city||a.town||a.village||a.hamlet||a.county||a.state||'';
+  place.region=[a.state,a.country].filter(Boolean).join(', ');
+  render();
+  const city=await getJSON(`${nm}&lat=${here.lat}&lon=${here.lon}&zoom=10&extratags=1`);
+  const q=city.extratags?.wikidata;if(!q)return;
+  const sl=await api(WD,{action:'wbgetentities',ids:q,props:'sitelinks',sitefilter:'enwiki'});
+  const title=sl.entities?.[q]?.sitelinks?.enwiki?.title;if(!title)return;
+  const d=await api(WP,{action:'query',titles:title,prop:'extracts',explaintext:1,redirects:1});
+  const txt=Object.values(d.query?.pages||{})[0]?.extract||'',ss=sentences(txt);
+  const short=(city.name||place.town).split(/[ ,]/)[0];
+  place.townTitle=title;
+  place.nameWhy=ss.filter(s=>/\b(name[sd]?|word|meaning|means|derived|derives|called)\b/i.test(s)&&s.includes(short)&&s.length<320).slice(0,1);
+  place.first=ss.filter(s=>/\b(Indigenous|Native American|First Nations|Aboriginal|tribes?|inhabited|[A-Z][a-z]+ (people|peoples|nation)\b)/.test(s)&&s.length<320).slice(0,4);
+}
+async function loadEarth(){
+  const [e,m]=await Promise.allSettled([
+    getJSON(`https://api.open-meteo.com/v1/elevation?latitude=${here.lat}&longitude=${here.lon}`),
+    getJSON(`https://macrostrat.org/api/v2/geologic_units/map?lat=${here.lat}&lng=${here.lon}`)]);
+  if(e.status==='fulfilled') elev=e.value.elevation?.[0];
+  if(m.status==='fulfilled'){
+    const units=m.value.success?.data||[];
+    const u=units.find(x=>ROCK.some(([re])=>re.test(x.lith+' '+x.name)))||units[0];
+    if(u){const age=(Number(u.b_age)+Number(u.t_age))/2;const all=u.lith+' '+u.name+' '+(u.descrip||'');
+      rock={name:u.name,lith:u.lith,age,period:u.best_int_name,was:(ROCK.find(([re])=>re.test(u.lith+' '+u.name))||[])[1],fossils:/fossil/i.test(all)}}
   }
 }
-
-function render(){
-  const counts={all:places.length};places.forEach(p=>counts[p.cat]=(counts[p.cat]||0)+1);
-  $('#chips').innerHTML=[['all','Everything',null],...ORDER.map(k=>[k,CATS[k].label,CATS[k].color]),['misc','Other','var(--misc)']]
-    .filter(([k])=>counts[k])
-    .map(([k,l,c])=>`<button data-f="${k}" aria-pressed="${filter===k}">${c?`<i style="background:${c}"></i>`:''}${l} ${counts[k]}</button>`).join('');
-  const shown=places.filter(p=>filter==='all'||p.cat===filter);
-  const seen=places.filter(p=>journal[p.pageid]).length;
-  $('#status').textContent=places.length
-    ?`${places.length} stories within 10 km · you've uncovered ${seen}`
-    :'Nothing on Wikipedia near here yet. Try moving, or tap the map to explore somewhere else.';
-  // mystery = closest intriguing place not yet uncovered
-  const mystery=filter==='all'&&places.filter(p=>p.intrigue&&!journal[p.pageid]).sort((a,b)=>a.dist-b.dist)[0];
-  const rest=shown.filter(p=>p!==mystery).sort((a,b)=>a.dist-b.dist);
-  $('#list').innerHTML=(mystery?`<button class="card mystery" data-id="${mystery.pageid}">
-      <div class="meta">Mystery nearby · ${esc(where(mystery))}</div>
-      <div class="hook">${esc(mystery.hook)}</div><div class="cta">Tap to find out what it is →</div></button>`:'')
-    +rest.map(p=>card(p)).join('');
-  pinLayer.clearLayers();
-  shown.forEach(p=>{
-    const c=p.cat==='misc'?'var(--misc)':CATS[p.cat].color;
-    L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div class="pin" style="background:${c};${journal[p.pageid]?'':'opacity:.9'}"></div>`,iconSize:[16,16]})})
-      .on('click',()=>open(p.pageid)).addTo(pinLayer);
-  });
+function ageText(ma){
+  if(ma<0.012) return ['Under 12,000','years old','Young ground, laid down since the last Ice Age ended.'];
+  if(ma<1) return [`${Math.round(ma*1000).toLocaleString()},000`,'years old',ma<0.3?'About as old as our own species.':'Older than our own species.'];
+  const n=ma<10?ma.toFixed(1).replace(/\.0$/,''):Math.round(ma).toLocaleString();
+  const ctx=ma>230?'Older than the first dinosaurs.':ma>66?'From the age of dinosaurs.':ma>2.6?'Long after the dinosaurs, long before any humans.':'Formed during the Ice Ages.';
+  return [n,'million years old',ctx];
 }
-function card(p){
-  const c=p.cat==='misc'?'var(--misc)':CATS[p.cat].color,l=p.cat==='misc'?'Other':CATS[p.cat].label;
+
+/* ---------- render ---------- */
+function storyCard(p){
   const known=journal[p.pageid];
   return `<button class="card" data-id="${p.pageid}">
-    <div class="meta"><span class="tag" style="background:${c}">${l}</span>${esc(where(p))}${known?'<span class="seen">✓ uncovered</span>':''}</div>
-    <div class="hook">${known?esc(p.title):esc(p.hook)}</div></button>`;
+    <div class="meta"><span class="tag" style="background:${color(p.cat)}">${label(p.cat)}</span>${p.year!=null?`<span class="yr">${esc(fmtYear(p.year))}</span>`:''}${esc(where(p))}${known?'<span class="seen">✓ uncovered</span>':''}</div>
+    <div class="hook">${esc(known?p.title:p.hook)}</div></button>`;
 }
+function streetQuestion(){
+  if(!place.road) return '';
+  const core=place.road.replace(/^(North|South|East|West|N|S|E|W|Old|New)\.?\s+/i,'').replace(/\s+(Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Parkway|Pkwy|Highway|Hwy|Trail|Place|Pl|Court|Ct|Circle|Terrace|Via|Plaza|Square)\.?$/i,'').trim();
+  if(!core||/^\d/.test(core)) return '';
+  const local=places.find(p=>p.cat==='name'&&p.title.toLowerCase().includes(core.toLowerCase()));
+  const link=local?`<a href="#" data-open="${local.pageid}" style="color:var(--coral);font-weight:600">Read the story of ${esc(local.title)} →</a>`
+    :`<a href="https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(core+' '+(place.town||''))}" target="_blank" rel="noopener" style="color:var(--coral);font-weight:600">Look up "${esc(core)}" →</a>`;
+  return `<div class="card reveal" tabindex="0" role="button" aria-expanded="false"><div class="meta"><span class="tag" style="background:var(--name)">Your street</span></div>
+    <div class="hook">You're on ${esc(place.road)}. Who, or what, was "${esc(core)}"?</div><div class="tap">Make a guess, then tap.</div>
+    <div class="ans">Street names are tiny monuments: usually a person, a family who owned the land, a lost landmark, or a place people traveled toward. ${link}</div></div>`;
+}
+function townQuestion(){
+  if(!place.town) return '';
+  const ans=place.nameWhy?.length?place.nameWhy.map(esc).join(' '):null;
+  if(place.nameWhy===undefined) return `<div class="card"><div class="loading">Asking how ${esc(place.town)} got its name…</div></div>`;
+  if(!ans) return '';
+  return `<div class="card reveal" tabindex="0" role="button" aria-expanded="false"><div class="meta"><span class="tag" style="background:var(--name)">Your town</span></div>
+    <div class="hook">Why is it called ${esc(place.town)}?</div><div class="tap">Guess first, then tap.</div><div class="ans">${ans}</div></div>`;
+}
+function render(){
+  const d=$('#dig'),scrollY=d.scrollTop;
+  if(!here){return}
+  const byEra={};places.forEach(p=>(byEra[p.era]??=[]).push(p));
+  Object.values(byEra).forEach(a=>a.sort((x,y)=>(x.year??0)-(y.year??0)||x.dist-y.dist));
+  mystery=mystery&&places.includes(mystery)&&!journal[mystery.pageid]?mystery:
+    places.filter(p=>p.intrigue&&!journal[p.pageid]&&p.dist>200&&p.dist<2500).sort((a,b)=>a.dist-b.dist)[0]||null;
+  const seen=places.filter(p=>journal[p.pageid]).length;
+  let h=`<div id="gauge"><span id="gaugeT">Surface</span></div>
+  <div class="sky" data-depth="Surface">
+    <div class="brand">Underfoot<button id="relocate">Where am I?</button></div>
+    <div class="you">You are standing ${place.road?'on':'in'}</div>
+    <h1>${esc(place.road||place.town||'Somewhere with a story')}</h1>
+    <div class="facts">${place.road&&place.town?`<span>${esc(place.town)}${place.region?', '+esc(place.region):''}</span>`:''}
+      ${elev!=null?`<span>${Math.round(elev)} m above the sea</span>`:''}
+      ${places.length?`<span>${places.length} stories under you · ${seen} uncovered</span>`:busy?'<span>Listening for stories…</span>':''}</div>
+    ${mystery?`<div style="margin-top:20px"><button class="card mystery" data-hunt="1">
+      <div class="meta">Something ${esc(where(mystery))} of you</div><div class="hook">${esc(mystery.hook)}</div>
+      <span class="go">Go find it</span></button></div>`:''}
+    <div class="scroll-cue">Scroll down to dig deeper ↓</div>
+  </div><div class="ground"></div>`;
+  BANDS.forEach((b,i)=>{
+    const list=byEra[b.k]||[];
+    let inner='';
+    if(b.k==='all') inner=streetQuestion()+townQuestion()+list.map(storyCard).join('');
+    else if(b.k==='before'){
+      inner=(place.first?.length?`<div class="card"><div class="meta"><span class="tag" style="background:var(--land)">From the history of ${esc(place.town)}</span></div>${place.first.map(s=>`<p style="margin:8px 0 0">${esc(s)}</p>`).join('')}</div>`:'')
+        +list.map(storyCard).join('')
+        +`<a class="card" href="https://native-land.ca/" target="_blank" rel="noopener"><div class="meta"><span class="tag" style="background:var(--land)">Whose land</span></div><div class="hook">Whose traditional territory is this? Open the Native Land map and find where you're standing →</div></a>`;
+    } else inner=list.map(storyCard).join('');
+    if(!inner&&b.k!=='all') inner=`<div class="none">${busy?'Digging…':'Nothing recorded in this layer nearby. That doesn\'t mean nothing happened.'}</div>`;
+    if(!inner) return;
+    h+=`<section class="band${b.dark?' dark':''}" style="background:${b.bg}" data-depth="${esc(b.depth)}">
+      <div class="lbl">${esc(b.lbl)}</div><h2>${esc(b.t)}</h2>${b.sub?`<div class="sub">${esc(b.sub)}</div>`:''}
+      <div class="stories">${inner}</div></section>`;
+  });
+  if(rock){const [n,unit,ctx]=ageText(rock.age);
+    h+=`<section class="band dark" style="background:#4a2a1b" data-depth="${esc(n+' '+unit.replace(' old',' ago').replace('years','yrs'))}">
+      <div class="lbl">Deep time</div><h2>The ground itself</h2>
+      <div class="rock"><div><div class="big">${esc(n)}</div><div style="font-weight:600">${esc(unit)}</div></div>
+      <div class="story">${rock.was?`When this rock formed, the spot you're standing on was ${esc(rock.was)}.`:`The rock beneath you is the ${esc(rock.name)}.`}</div>
+      <div>${esc(ctx)}${rock.fossils?' Fossils of the creatures that lived then are sealed in this layer.':''}</div>
+      <div class="small">${esc(rock.name)}${rock.period?' · '+esc(rock.period):''} · ${esc(rock.lith)}</div></div></section>`;
+  } else if(busy) h+=`<section class="band dark" style="background:#4a2a1b"><div class="lbl">Deep time</div><h2>The ground itself</h2><div class="none">Reading the rock…</div></section>`;
+  h+=`<div class="bedrock" style="background:#24150e">You've reached bedrock.<br><button id="toMap">Dig somewhere else</button></div>`;
+  d.innerHTML=h;d.scrollTop=scrollY;
+  watchDepth();drawPins();
+}
+let io;
+function watchDepth(){
+  io?.disconnect();
+  const g=$('#gauge'),t=$('#gaugeT');
+  io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){t.textContent=e.target.dataset.depth;g.classList.toggle('show',e.target.dataset.depth!=='Surface')}})},
+    {root:$('#dig'),rootMargin:'0px 0px -85% 0px'});
+  document.querySelectorAll('#dig [data-depth]').forEach(el=>io.observe(el));
+}
+
+/* ---------- detail ---------- */
 function open(id){
   const p=places.find(x=>x.pageid==id);if(!p)return;
-  if(!journal[id]){journal[id]={title:p.title,desc:p.description||'',at:new Date().toLocaleDateString(),lat:p.lat,lon:p.lon,cat:p.cat};store.set('uf-journal',journal)}
+  if(!journal[id]){journal[id]={title:p.title,desc:p.description||'',at:new Date().toLocaleDateString(),lat:p.lat,lon:p.lon,cat:p.cat,era:p.era};store.set('uf-journal',journal)}
   const paras=(p.extract||'').split(/\n+/).filter(Boolean).map(t=>`<p>${esc(t)}</p>`).join('');
-  const url='https://en.wikipedia.org/?curid='+p.pageid;
-  const maps=`https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w`;
-  $('#detail').innerHTML=`<div class="img" style="${p.thumbnail?`background-image:url('${esc(p.thumbnail.source)}')`:''}">
-      <button class="close" id="dClose">← Back</button></div>
+  const facts=[p.year!=null&&['Began',fmtYear(p.year)],p.gone&&['Gone since',fmtYear(p.gone)],p.namedAfterLabel&&['Named after',p.namedAfterLabel],['From you',where(p)]].filter(Boolean);
+  $('#detail').innerHTML=`<div class="img" style="${p.thumbnail?`background-image:url('${esc(p.thumbnail.source)}')`:`background:${color(p.cat)}`}">
+      <button class="close" data-close>← Back</button></div>
     <div class="body">
-      <div class="meta">${esc(where(p))} from you</div>
-      <h2>${esc(p.title)}</h2>
-      ${p.description?`<div class="desc">${esc(p.description)}</div>`:''}
+      <div class="meta"><span class="tag" style="background:${color(p.cat)}">${label(p.cat)}</span></div>
+      <h2>${esc(p.title)}</h2>${p.description?`<div class="desc">${esc(p.description)}</div>`:''}
       <div class="q">${esc(p.hook)}</div>
-      ${paras}
-      <div class="actions"><a href="${url}" target="_blank" rel="noopener">Keep reading on Wikipedia</a>
-      <a href="${maps}" target="_blank" rel="noopener" style="background:var(--coral)">Walk there</a></div>
+      ${facts.map(([k,v])=>`<div class="fact"><b>${k}</b><span>${esc(v)}</span></div>`).join('')}
+      <div style="height:14px"></div>${paras}
+      <div class="actions"><a href="https://en.wikipedia.org/?curid=${p.pageid}" target="_blank" rel="noopener">Keep reading</a>
+      <a href="https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w" target="_blank" rel="noopener" style="background:var(--coral)">Walk there</a></div>
     </div>`;
-  $('#detail').classList.add('open');$('#detail').scrollTop=0;
-  $('#dClose').focus();
-  render();
+  $('#detail').classList.add('open');$('#detail').scrollTop=0;$('#detail [data-close]').focus();
 }
-function openJournal(){
+
+/* ---------- the hunt ---------- */
+let watchId=null,heading=null,lastPos=null;
+const onOrient=e=>{const h=e.webkitCompassHeading??(e.absolute&&e.alpha!=null?360-e.alpha:null);if(h!=null){heading=h;drawHunt()}};
+async function startHunt(){
+  if(!mystery)return;
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission()}catch{}
+  addEventListener('deviceorientationabsolute',onOrient);addEventListener('deviceorientation',onOrient);
+  lastPos=here;
+  if(navigator.geolocation) watchId=navigator.geolocation.watchPosition(p=>{lastPos={lat:p.coords.latitude,lon:p.coords.longitude};drawHunt()},()=>{},{enableHighAccuracy:true,maximumAge:3000});
+  $('#hunt').classList.add('open');drawHunt();
+}
+function stopHunt(){
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);watchId=null;
+  removeEventListener('deviceorientationabsolute',onOrient);removeEventListener('deviceorientation',onOrient);
+  $('#hunt').classList.remove('open');
+}
+function drawHunt(){
+  const m=mystery;if(!m)return;
+  const d=dist(lastPos,m),b=bearing(lastPos,m);
+  const heat=d<120?['Hot','#d8341a']:d<300?['Warm','#e8632b']:d<800?['Cool','#3b6fd6']:['Cold','#22408f'];
+  const rot=heading==null?b:b-heading;
+  $('#hunt').style.backgroundColor=heat[1];
+  $('#hunt').innerHTML=`<button class="close" data-stophunt>← Back</button>
+    <div class="heat">${d<120?'You\'re here':heat[0]}</div>
+    <div class="dist">${fmtDist(d)} to go · head ${DIRS[Math.round(b/45)%8]}</div>
+    <div class="arrow"><span class="n">${heading==null?'N':''}</span><svg viewBox="0 0 100 100" style="transform:rotate(${rot}deg)" aria-hidden="true"><path d="M50 6 80 88 50 70 20 88Z" fill="#fff"/></svg></div>
+    <div class="clue">${esc(m.hook)}</div>
+    <div class="row">${d<120?`<button class="primary" data-found>Reveal it</button>`:`<button data-found>Give up and reveal</button>`}
+      <a class="row" href="https://maps.apple.com/?daddr=${m.lat},${m.lon}&dirflg=w" target="_blank" rel="noopener" style="text-decoration:none"><button tabindex="-1">Walking directions</button></a></div>
+    <div class="note">${heading==null?'The arrow points relative to north (top of the circle). On a phone, allow motion access so it turns with you.':'The arrow turns as you turn. Walk where it points.'}</div>`;
+}
+
+/* ---------- map ---------- */
+function drawPins(){
+  if(!map)return;pinLayer.clearLayers();meLayer.clearLayers();
+  L.marker([here.lat,here.lon],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]})}).addTo(meLayer);
+  places.forEach(p=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div class="pin" style="background:${color(p.cat)}"></div>`,iconSize:[16,16]})}).on('click',()=>open(p.pageid)).addTo(pinLayer));
+}
+function initMap(){
+  if(map)return;
+  map=L.map('map',{zoomControl:false}).setView(here?[here.lat,here.lon]:[30.4383,-84.2807],15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  meLayer=L.layerGroup().addTo(map);pinLayer=L.layerGroup().addTo(map);if(here)drawPins();
+}
+
+/* ---------- journal ---------- */
+function renderJournal(){
   const items=Object.entries(journal).reverse();
-  $('#journal').innerHTML=`<div class="top"><h2>Your journal</h2><button id="jClose">Close</button></div>
-    <div class="big">${items.length}</div><div style="color:var(--mute);margin-bottom:16px">places uncovered</div>
-    ${items.length?items.map(([id,j])=>`<a class="card" style="text-decoration:none;color:inherit" href="https://en.wikipedia.org/?curid=${esc(id)}" target="_blank" rel="noopener">
-      <div class="meta">${esc(j.at)}</div><div class="hook">${esc(j.title)}</div>${j.desc?`<div class="meta" style="margin-top:4px">${esc(j.desc)}</div>`:''}</a>`).join('')
-      :'<div class="empty">Nothing yet. Tap a story near you to start your collection.</div>'}`;
-  $('#journal').classList.add('open');$('#jClose').focus();
+  const eras=new Set(items.map(([,j])=>j.era).filter(Boolean));
+  $('#journal').innerHTML=`<h2>Your journal</h2>
+    <div class="stats"><div class="stat"><b>${items.length}</b>places uncovered</div>
+      <div class="stat"><b>${eras.size}/${BANDS.length}</b>layers reached<div class="layerbar">${BANDS.map(b=>`<i style="background:${b.bg}" class="${eras.has(b.k)?'got':''}"></i>`).join('')}</div></div></div>
+    <div class="list">${items.length?items.map(([id,j])=>`<a class="card" href="https://en.wikipedia.org/?curid=${esc(id)}" target="_blank" rel="noopener">
+      <div class="meta">${esc(j.at)}${j.cat?`<span class="tag" style="background:${color(j.cat)}">${label(j.cat)}</span>`:''}</div><div class="hook">${esc(j.title)}</div>${j.desc?`<div class="meta" style="margin-top:4px">${esc(j.desc)}</div>`:''}</a>`).join('')
+      :'<p style="color:var(--mute)">Nothing yet. Open a story on the Dig screen to start your collection.</p>'}</div>`;
+}
+
+/* ---------- flow ---------- */
+function show(v){
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===v));
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  if(v==='mapv'){initMap();setTimeout(()=>map.invalidateSize(),50)}
+  if(v==='journal')renderJournal();
+}
+let seq=0;
+async function dig(lat,lon){
+  seq++;here={lat,lon};place={};rock=null;elev=null;places=[];mystery=null;busy=1;
+  show('dig');$('#dig').scrollTop=0;render();
+  if(map){map.setView([lat,lon],15)}
+  await Promise.allSettled([
+    loadPlaces().then(render),
+    loadPlace().then(render),
+    loadEarth().then(render)]);
+  busy=0;render();
+}
+const DEMOS=[['Tallahassee',30.4383,-84.2807],['New Orleans',29.9584,-90.0644],['Rome',41.8902,12.4922],['Kyoto',35.0116,135.7681],['Edinburgh',55.9486,-3.1999]];
+function intro(msg){
+  $('#dig').innerHTML=`<div class="sky" style="min-height:100%"><div class="brand">Underfoot</div>
+    <h1 style="margin-top:30vh">What's under your feet?</h1><div class="facts"><span>${esc(msg)}</span></div>
+    <div class="demo">${DEMOS.map(([n],i)=>`<button data-demo="${i}">${n}</button>`).join('')}</div></div>`;
 }
 function locate(){
-  if(!navigator.geolocation){return noLoc('This browser cannot share location.')}
-  $('#status').textContent='Finding where you\'re standing…';
-  navigator.geolocation.getCurrentPosition(
-    pos=>load(pos.coords.latitude,pos.coords.longitude),
-    ()=>noLoc('Location is off, so here are some places to start. You can also tap anywhere on the map.'),
+  if(!navigator.geolocation) return intro('This browser can\'t share your location. Pick somewhere to dig:');
+  intro('Finding where you\'re standing…');
+  const ask=++seq;
+  navigator.geolocation.getCurrentPosition(p=>{if(ask===seq)dig(p.coords.latitude,p.coords.longitude)},
+    ()=>ask===seq&&intro('Location is off. Allow it in Settings to dig where you stand, or pick somewhere to start:'),
     {enableHighAccuracy:true,timeout:12000,maximumAge:60000});
 }
-const DEMOS=[['Tallahassee',30.4383,-84.2807],['New Orleans',29.9584,-90.0644],['Rome',41.8902,12.4922],['Kyoto',35.0116,135.7681]];
-function noLoc(msg){
-  $('#status').innerHTML=`${esc(msg)}<div class="demo">${DEMOS.map(([n],i)=>`<button data-demo="${i}">${n}</button>`).join('')}</div>`;
-  if(!here) map.setView([30.4383,-84.2807],13);
-}
 
-map=L.map('map',{zoomControl:false,attributionControl:true}).setView([30.4383,-84.2807],13);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-meLayer=L.layerGroup().addTo(map);pinLayer=L.layerGroup().addTo(map);
-map.on('click',e=>load(e.latlng.lat,e.latlng.lng));
-
-$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)open(b.dataset.id)});
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;render()}});
-$('#status').addEventListener('click',e=>{const b=e.target.closest('[data-demo]');if(b){const d=DEMOS[b.dataset.demo];load(d[1],d[2])}});
-$('#detail').addEventListener('click',e=>{if(e.target.id==='dClose')$('#detail').classList.remove('open')});
-$('#journal').addEventListener('click',e=>{if(e.target.id==='jClose')$('#journal').classList.remove('open')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#detail').classList.remove('open');$('#journal').classList.remove('open')}});
-$('#locate').addEventListener('click',locate);
-$('#openJ').addEventListener('click',openJournal);
+document.addEventListener('click',e=>{
+  const t=e.target;
+  const r=t.closest('.reveal');if(r&&!t.closest('a')){r.classList.add('open');r.setAttribute('aria-expanded','true');return}
+  const o=t.closest('[data-open]');if(o){e.preventDefault();open(o.dataset.open);return}
+  const c=t.closest('[data-id]');if(c&&!t.closest('#hunt')){open(c.dataset.id);return}
+  if(t.closest('[data-hunt]'))return startHunt();
+  if(t.closest('[data-stophunt]'))return stopHunt();
+  if(t.closest('[data-found]')){const id=mystery.pageid;stopHunt();open(id);render();return}
+  if(t.closest('[data-close]')){$('#detail').classList.remove('open');render();return}
+  const dm=t.closest('[data-demo]');if(dm){const d=DEMOS[dm.dataset.demo];return dig(d[1],d[2])}
+  const nv=t.closest('nav button');if(nv)return show(nv.dataset.v);
+  if(t.closest('#relocate'))return locate();
+  if(t.closest('#toMap'))return show('mapv');
+  if(t.closest('#digHere')){const c=map.getCenter();return dig(c.lat,c.lng)}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){$('#detail').classList.remove('open');stopHunt()}
+  if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('reveal')){e.preventDefault();e.target.click()}
+});
 locate();
 }
 </script>
