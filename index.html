@@ -78,17 +78,24 @@ nav button[aria-current=page]::before{content:'';display:block;width:28px;height
 
 /* ---- map ---- */
 #map{position:absolute;inset:0}
-#hud{position:absolute;z-index:600;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 24px;background:linear-gradient(180deg,rgba(35,70,181,.95),rgba(35,70,181,.75) 70%,rgba(35,70,181,0));color:#fff;pointer-events:none}
+#hud{position:absolute;z-index:600;top:calc(env(safe-area-inset-top) + 8px);left:8px;right:8px;padding:8px 8px 8px 14px;background:rgba(35,70,181,.92);border-radius:18px;color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.2);pointer-events:none}
 #hud>*{pointer-events:auto}
 #hud .top{display:flex;align-items:center;gap:8px}
-#hud .brand{font-family:Sora;font-weight:800;font-size:14px;opacity:.85;margin-right:auto}
+#hud .brand{font-family:Sora;font-weight:800;font-size:14px;opacity:.85}
 #hud button{background:rgba(255,255,255,.18);border:0;border-radius:20px;min-height:38px;padding:0 13px;color:#fff;font-weight:600;font-size:13px}
-#hud h1{font-size:clamp(22px,6.4vw,34px);font-weight:800;margin:6px 0 2px;letter-spacing:-.01em;max-width:60%}
-#hud .facts{font-size:13px;opacity:.9;max-width:60%}
+#hud h1{font-size:17px;font-weight:700;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+#hud .facts{font-size:12.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud .demo{margin-top:8px}
 #hud .demo button{background:#fff;color:var(--blue)}
-#clouds{position:absolute;z-index:550;right:8px;top:calc(env(safe-area-inset-top) + 92px);bottom:64px;width:min(60vw,330px);overflow-y:auto;padding:22px 6px 30px 14px;display:flex;flex-direction:column;align-items:flex-end;gap:26px;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 30px),transparent)}
+#clouds{position:absolute;z-index:550;right:8px;top:calc(env(safe-area-inset-top) + 74px);bottom:64px;width:min(60vw,330px);pointer-events:none;overflow-y:auto;padding:22px 6px 30px 14px;display:flex;flex-direction:column;align-items:flex-end;gap:26px;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 30px),transparent)}
 #clouds::-webkit-scrollbar{display:none}
 #clouds:has(.open){width:min(94vw,410px)}
+#clouds .cloud,#clouds .more-pill{pointer-events:auto}
+#clouds.all{pointer-events:auto;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35) 30%)}
+#clouds.peek{width:min(52vw,250px)}#clouds.peek:has(.open){width:min(94vw,410px)}
+#clouds.peek .cloud:nth-child(n+4):not(.open){display:none}
+#clouds.peek .cloud{font-size:13.5px;padding:10px 14px 11px}
+.more-pill{flex:none;border:0;border-radius:20px;min-height:40px;padding:0 15px;background:#1b2233;color:#fff;font-weight:600;font-size:13px;box-shadow:0 3px 8px rgba(0,0,0,.25)}
 .cloud{position:relative;flex:none;max-width:100%;text-align:left;border:0;background:rgba(255,255,255,.96);color:#1b2233;border-radius:30px;padding:13px 17px 14px;font:600 14.5px/1.35 Sora,Inter,sans-serif;filter:drop-shadow(0 6px 12px rgba(20,30,70,.22));animation:bob 6s ease-in-out infinite;transition:width .25s,max-width .25s}
 .cloud::before,.cloud::after{content:'';position:absolute;background:inherit;border-radius:50%;z-index:-1}
 .cloud::before{width:46px;height:46px;top:-19px;left:16px}
@@ -469,7 +476,7 @@ function drawHunt(){
 
 /* ---------- explore: map + clouds ---------- */
 const LAYERS=[['every','Everything',null],...BANDS.map(b=>[b.k,b.k==='all'?'Undated':b.lbl,b.bg]),['deep','Deep time','#4a2a1b']];
-let layer='every',openCloud=null;
+let layer='every',openCloud=null,showAll=false;
 const inLayer=p=>layer==='every'||p.era===layer;
 const cut=(s,n)=>s.length>n?s.slice(0,n).replace(/\s+\S*$/,'')+'…':s;
 function drawPins(){
@@ -500,12 +507,14 @@ function cloudsData(){
 function renderClouds(){
   const el=$('#clouds');if(!el)return;
   const c=cloudsData();
-  el.innerHTML=c.length?c.map(x=>`<div class="cloud ${x.cls||''}${openCloud===x.id?' open':''}" data-cloud="${x.id}" role="button" tabindex="0" aria-expanded="${openCloud===x.id}">
+  el.className=showAll?'all':'peek';
+  el.innerHTML=(c.length?c.map(x=>`<div class="cloud ${x.cls||''}${openCloud===x.id?' open':''}" data-cloud="${x.id}" role="button" tabindex="0" aria-expanded="${openCloud===x.id}">
       <div class="k">${x.dot?`<span class="dot" style="background:${x.dot}"></span>`:''}${esc(x.k)}</div><div class="short">${esc(x.short)}</div><div class="more">${x.more}</div></div>`).join('')
-    :`<div class="cloud"><div class="short">${busy?'Listening for stories…':'Nothing in this layer here.'}</div></div>`;
+    :`<div class="cloud"><div class="short">${busy?'Listening for stories…':'Nothing in this layer here.'}</div></div>`)
+    +(c.length>3?`<button class="more-pill" data-more>${showAll?'Hide stories':`More stories (${c.length-3})`}</button>`:'');
   $('#layers').innerHTML=LAYERS.map(([k,l,bg])=>`<button data-layer="${k}" aria-pressed="${layer===k}">${bg?`<i style="background:${bg}"></i>`:''}${esc(l)}</button>`).join('');
-  $('#hud').innerHTML=`<div class="top"><span class="brand">Underfoot</span><button id="relocate">Where am I?</button><button id="digHere">Explore here</button></div>
-    <h1>${esc(place.road||place.town||'…')}</h1><div class="facts">${[place.road&&place.town,elev!=null&&Math.round(elev)+' m above the sea',places.length&&places.length+' stories nearby'].filter(Boolean).map(esc).join(' · ')}</div>`;
+  $('#hud').innerHTML=`<div class="top"><div style="flex:1;min-width:0"><h1>${esc(place.road||place.town||'…')}</h1><div class="facts">${[place.road&&place.town,elev!=null&&Math.round(elev)+' m above the sea',places.length&&places.length+' stories nearby'].filter(Boolean).map(esc).join(' · ')}</div></div>
+    <button id="relocate" aria-label="Where am I">◎</button><button id="digHere">Explore here</button></div>`;
 }
 function toggleCloud(id,fromPin){
   openCloud=openCloud===id&&!fromPin?null:id;
@@ -546,7 +555,7 @@ let seq=0;
 async function dig(lat,lon){
   seq++;here={lat,lon};place={};rock=null;elev=null;places=[];mystery=null;busy=1;
   openCloud=null;if($('#journal').classList.contains('on'))show('mapv');$('#dig').scrollTop=0;render();
-  if(map){map.setView([lat,lon],15)}
+  if(map){map.setView([lat,lon],16)}
   await Promise.allSettled([
     loadPlaces().then(render),
     loadPlace().then(render),
@@ -580,6 +589,7 @@ document.addEventListener('click',e=>{
   if(t.closest('[data-close]')){$('#detail').classList.remove('open');render();return}
   const dm=t.closest('[data-demo]');if(dm){const d=DEMOS[dm.dataset.demo];return dig(d[1],d[2])}
   const cl=t.closest('[data-cloud]');if(cl&&!t.closest('button,a')){toggleCloud(cl.dataset.cloud);return}
+  if(t.closest('[data-more]')){showAll=!showAll;openCloud=null;renderClouds();drawPins();$('#clouds').scrollTop=0;return}
   const ly=t.closest('[data-layer]');if(ly){layer=ly.dataset.layer;openCloud=null;renderClouds();drawPins();$('#clouds').scrollTop=0;return}
   const nv=t.closest('nav button');if(nv)return show(nv.dataset.v);
   if(t.closest('#relocate'))return locate();
