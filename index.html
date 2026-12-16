@@ -115,6 +115,19 @@ nav button[aria-current=page]::before{content:'';display:block;width:28px;height
 .cloud.seen{opacity:.8}
 .cloud:nth-child(2n){margin-right:18px;animation-delay:-2s}.cloud:nth-child(3n){margin-right:6px;animation-delay:-4s}
 @keyframes bob{50%{transform:translateY(-5px)}}
+.spark{position:relative;display:inline-flex!important;align-items:center;gap:7px;border:0;border-radius:22px;min-height:40px;padding:0 15px 0 11px;color:#fff!important;font:700 13.5px Sora,Inter,sans-serif!important;text-decoration:none;
+  background:linear-gradient(110deg,#ff5a36 0%,#ff3d8b 30%,#8a5cff 55%,#ff3d8b 75%,#ffb02e 100%)!important;background-size:250% 100%!important;animation:shimmer 3.2s linear infinite;box-shadow:0 3px 12px rgba(255,61,139,.4)}
+.spark svg{width:20px;height:20px;flex:none;overflow:visible}
+.spark svg path{fill:#fff;transform-box:fill-box;transform-origin:center;animation:twinkle 1.6s ease-in-out infinite}
+.spark svg path:nth-child(2){animation-delay:-.55s}.spark svg path:nth-child(3){animation-delay:-1.1s}
+.spark.mini{min-height:30px;padding:0 11px 0 8px;font-size:12px!important;margin-top:8px}
+.spark.mini svg{width:16px;height:16px}
+.spark.big{min-height:50px;padding:0 22px 0 16px;font-size:16px!important;border-radius:26px}
+.spark.big svg{width:24px;height:24px}
+.cloud.open .spark.mini{display:none!important}
+@keyframes shimmer{to{background-position:-250% 0}}
+@keyframes twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.45) rotate(45deg);opacity:.55}}
+@media(prefers-reduced-motion:reduce){.spark,.spark svg path{animation:none}}
 #layers{position:absolute;z-index:560;left:0;right:0;bottom:0;display:flex;gap:6px;overflow-x:auto;padding:10px 10px 12px;scrollbar-width:none;background:linear-gradient(0deg,rgba(0,0,0,.25),transparent)}
 #layers button{flex:none;border:0;border-radius:18px;min-height:38px;padding:0 13px;font-weight:600;font-size:13px;background:rgba(255,255,255,.95);color:#1b2233;box-shadow:0 2px 6px rgba(0,0,0,.18)}
 #layers button[aria-pressed=true]{background:#1b2233;color:#fff}
@@ -234,6 +247,7 @@ function bearing(a,b){const r=Math.PI/180,y=Math.sin((b.lon-a.lon)*r)*Math.cos(b
 const DIRS=['north','northeast','east','southeast','south','southwest','west','northwest'];
 const fmtDist=m=>m<1000?`${Math.round(m/10)*10} m`:`${(m/1000).toFixed(m<10000?1:0)} km`;
 const where=p=>`${fmtDist(p.dist)} ${DIRS[Math.round(p.bear/45)%8]}`;
+const SPARK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2l1.6 5.4L17 9l-5.4 1.6L10 16l-1.6-5.4L3 9l5.4-1.6z"/><path d="M19 13l.9 2.6 2.6.9-2.6.9L19 20l-.9-2.6-2.6-.9 2.6-.9z"/><path d="M18 1.5l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z"/></svg>';
 const walkUrl=p=>/iPhone|iPad|Macintosh/.test(navigator.userAgent)?`https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w`:`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking`;
 const fmtYear=y=>y<0?`${-y} BCE`:String(y);
 const color=c=>c==='misc'?'var(--misc)':CATS[c].color;
@@ -479,7 +493,7 @@ function open(id){
       <div class="q">${esc(p.fact?'Did you know? '+p.fact:p.hook)}</div>
       ${facts.map(([k,v])=>`<div class="fact"><b>${k}</b><span>${esc(v)}</span></div>`).join('')}
       <div style="height:14px"></div>${paras}
-      <div class="actions"><a href="https://en.wikipedia.org/?curid=${p.pageid}" target="_blank" rel="noopener">Keep reading</a>
+      <div class="actions"><a class="spark big" href="https://en.wikipedia.org/?curid=${p.pageid}" target="_blank" rel="noopener">${SPARK}Curious to learn more!</a>
       <a href="${walkUrl(p)}" target="_blank" rel="noopener" style="background:var(--coral)">Walk there</a></div>
     </div>`;
   $('#detail').classList.add('open');$('#detail').scrollTop=0;$('#detail [data-close]').focus();
@@ -548,15 +562,15 @@ function cloudsData(){
 }
 function factCloud(p){
     const known=journal[p.pageid];
-    return {id:'p'+p.pageid,cls:known?'seen':'',dot:color(p.cat),k:`${p.title} · ${where(p)}${known?' · ✓':''}`,short:cut(p.fact,110),
-      more:`<p>${esc(p.fact)}</p><div class="btns"><button data-id="${p.pageid}">Open the story</button><a class="alt" href="${walkUrl(p)}" target="_blank" rel="noopener">Walk there</a></div>`};
+    return {id:'p'+p.pageid,cls:known?'seen':'',dot:color(p.cat),k:`${p.title} · ${where(p)}${known?' · ✓':''}`,short:cut(p.fact,110),spark:p.pageid,
+      more:`<p>${esc(p.fact)}</p><div class="btns"><button class="spark" data-id="${p.pageid}">${SPARK}Curious to learn more!</button><a class="alt" href="${walkUrl(p)}" target="_blank" rel="noopener">Walk there</a></div>`};
 }
 function renderClouds(){
   const el=$('#clouds');if(!el)return;
   const c=cloudsData();
   el.className=showAll?'all':'peek';
   el.innerHTML=(c.length?c.map(x=>`<div class="cloud ${x.cls||''}${openCloud===x.id?' open':''}" data-cloud="${x.id}" role="button" tabindex="0" aria-expanded="${openCloud===x.id}">
-      <div class="k">${x.dot?`<span class="dot" style="background:${x.dot}"></span>`:''}${esc(x.k)}</div><div class="short">${esc(x.short)}</div><div class="more">${x.more}</div></div>`).join('')
+      <div class="k">${x.dot?`<span class="dot" style="background:${x.dot}"></span>`:''}${esc(x.k)}</div><div class="short">${esc(x.short)}</div>${x.spark?`<button class="spark mini" data-id="${x.spark}">${SPARK}Curious to learn more!</button>`:''}<div class="more">${x.more}</div></div>`).join('')
     :`<div class="cloud"><div class="short">${busy?'Listening for stories…':'Nothing in this layer here.'}</div></div>`)
     +(c.length>3?`<button class="more-pill" data-more>${showAll?'Hide':`More facts (${c.length-3})`}</button>`:'');
   $('#layers').innerHTML=LAYERS.map(([k,l,bg])=>`<button data-layer="${k}" aria-pressed="${layer===k}">${bg?`<i style="background:${bg}"></i>`:''}${esc(l)}</button>`).join('');
