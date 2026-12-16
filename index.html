@@ -78,7 +78,43 @@ nav button[aria-current=page]::before{content:'';display:block;width:28px;height
 
 /* ---- map ---- */
 #map{position:absolute;inset:0}
-#digHere{position:absolute;z-index:500;left:50%;transform:translateX(-50%);bottom:18px;background:var(--coral);color:#fff;border:0;border-radius:26px;min-height:50px;padding:0 22px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#hud{position:absolute;z-index:600;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 24px;background:linear-gradient(180deg,rgba(35,70,181,.95),rgba(35,70,181,.75) 70%,rgba(35,70,181,0));color:#fff;pointer-events:none}
+#hud>*{pointer-events:auto}
+#hud .top{display:flex;align-items:center;gap:8px}
+#hud .brand{font-family:Sora;font-weight:800;font-size:14px;opacity:.85;margin-right:auto}
+#hud button{background:rgba(255,255,255,.18);border:0;border-radius:20px;min-height:38px;padding:0 13px;color:#fff;font-weight:600;font-size:13px}
+#hud h1{font-size:clamp(22px,6.4vw,34px);font-weight:800;margin:6px 0 2px;letter-spacing:-.01em;max-width:60%}
+#hud .facts{font-size:13px;opacity:.9;max-width:60%}
+#hud .demo button{background:#fff;color:var(--blue)}
+#clouds{position:absolute;z-index:550;right:8px;top:calc(env(safe-area-inset-top) + 92px);bottom:64px;width:min(60vw,330px);overflow-y:auto;padding:22px 6px 30px 14px;display:flex;flex-direction:column;align-items:flex-end;gap:26px;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 30px),transparent)}
+#clouds::-webkit-scrollbar{display:none}
+#clouds:has(.open){width:min(94vw,410px)}
+.cloud{position:relative;flex:none;max-width:100%;text-align:left;border:0;background:rgba(255,255,255,.96);color:#1b2233;border-radius:30px;padding:13px 17px 14px;font:600 14.5px/1.35 Sora,Inter,sans-serif;filter:drop-shadow(0 6px 12px rgba(20,30,70,.22));animation:bob 6s ease-in-out infinite;transition:width .25s,max-width .25s}
+.cloud::before,.cloud::after{content:'';position:absolute;background:inherit;border-radius:50%;z-index:-1}
+.cloud::before{width:46px;height:46px;top:-19px;left:16px}
+.cloud::after{width:32px;height:32px;top:-12px;left:52px}
+.cloud .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.cloud .k{font:600 11.5px/1.2 Inter,sans-serif;color:#5d6474;margin-bottom:4px}
+.cloud .more{display:none;font:400 14.5px/1.5 Inter,sans-serif;margin-top:8px}
+.cloud .more p{margin:0 0 8px}
+.cloud .more .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cloud .more button,.cloud .more a{display:inline-flex;align-items:center;min-height:38px;padding:0 13px;border-radius:19px;border:0;background:var(--blue);color:#fff;font:600 13px Inter,sans-serif;text-decoration:none}
+.cloud .more .alt{background:#eef1fb;color:var(--blue)}
+.cloud.open{max-width:min(88vw,380px);width:min(88vw,380px);animation:none;z-index:2}
+.cloud.open .more{display:block}
+.cloud.open .short{display:none}
+.cloud.mys{background:var(--coral);color:#fff}.cloud.mys .k{color:rgba(255,255,255,.88)}
+.cloud.deep{background:#4a2a1b;color:#f6efe6}.cloud.deep .k{color:#d9c3ae}
+.cloud.seen{opacity:.8}
+.cloud:nth-child(2n){margin-right:18px;animation-delay:-2s}.cloud:nth-child(3n){margin-right:6px;animation-delay:-4s}
+@keyframes bob{50%{transform:translateY(-5px)}}
+#layers{position:absolute;z-index:560;left:0;right:0;bottom:0;display:flex;gap:6px;overflow-x:auto;padding:10px 10px 12px;scrollbar-width:none;background:linear-gradient(0deg,rgba(0,0,0,.25),transparent)}
+#layers button{flex:none;border:0;border-radius:18px;min-height:38px;padding:0 13px;font-weight:600;font-size:13px;background:rgba(255,255,255,.95);color:#1b2233;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+#layers button[aria-pressed=true]{background:#1b2233;color:#fff}
+#layers i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.pin.hot{transform:scale(1.7);box-shadow:0 0 0 6px rgba(255,90,54,.45)}
+.leaflet-control-attribution{font-size:10px}
+@media(prefers-reduced-motion:reduce){.cloud{animation:none}}
 .pin{width:16px;height:16px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .me{width:18px;height:18px;border-radius:50%;background:var(--coral);border:3px solid #fff;box-shadow:0 0 0 6px rgba(255,90,54,.25)}
 
@@ -124,13 +160,13 @@ nav button[aria-current=page]::before{content:'';display:block;width:28px;height
 <body>
 <div id="app">
   <main>
-    <section class="view on" id="dig" aria-label="Dig"></section>
-    <section class="view" id="mapv" aria-label="Map"><div id="map"></div><button id="digHere">Dig here</button></section>
+    <section class="view on" id="mapv" aria-label="Explore"><div id="map"></div><div id="hud"></div><div id="clouds" aria-label="Stories"></div><div id="layers"></div></section>
+    <section class="view" id="dig" aria-label="Dig"></section>
     <section class="view" id="journal" aria-label="Journal"></section>
   </main>
   <nav>
-    <button data-v="dig" aria-current="page">Dig</button>
-    <button data-v="mapv">Map</button>
+    <button data-v="mapv" aria-current="page">Explore</button>
+    <button data-v="dig">Dig down</button>
     <button data-v="journal">Journal</button>
   </nav>
 </div>
@@ -295,6 +331,14 @@ function storyCard(p){
     <div class="meta"><span class="tag" style="background:${color(p.cat)}">${label(p.cat)}</span>${p.year!=null?`<span class="yr">${esc(fmtYear(p.year))}</span>`:''}${esc(where(p))}${known?'<span class="seen">✓ uncovered</span>':''}</div>
     <div class="hook">${esc(known?p.title:p.hook)}</div></button>`;
 }
+function streetCore(){
+  return (place.road||'').replace(/^(North|South|East|West|N|S|E|W|Old|New)\.?\s+/i,'').replace(/\s+(Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Parkway|Pkwy|Highway|Hwy|Trail|Place|Pl|Court|Ct|Circle|Terrace|Via|Plaza|Square)\.?$/i,'').trim().replace(/^\d.*$/,'');
+}
+function streetLink(core){
+  const local=places.find(p=>p.cat==='name'&&p.title.toLowerCase().includes(core.toLowerCase()));
+  return local?`<button data-id="${local.pageid}">Read about ${esc(local.title)}</button>`
+    :`<a href="https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(core+' '+(place.town||''))}" target="_blank" rel="noopener">Look up "${esc(core)}"</a>`;
+}
 function streetQuestion(){
   if(!place.road) return '';
   const core=place.road.replace(/^(North|South|East|West|N|S|E|W|Old|New)\.?\s+/i,'').replace(/\s+(Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Parkway|Pkwy|Highway|Hwy|Trail|Place|Pl|Court|Ct|Circle|Terrace|Via|Plaza|Square)\.?$/i,'').trim();
@@ -359,7 +403,7 @@ function render(){
       <div class="small">${esc(rock.name)}${rock.period?' · '+esc(rock.period):''} · ${esc(rock.lith)}</div></div></section>`;
   } else if(busy) h+=`<section class="band dark" style="background:#4a2a1b"><div class="lbl">Deep time</div><h2>The ground itself</h2><div class="none">Reading the rock…</div></section>`;
   h+=`<div class="bedrock" style="background:#24150e">You've reached bedrock.<br><button id="toMap">Dig somewhere else</button></div>`;
-  d.innerHTML=h;d.scrollTop=scrollY;
+  d.innerHTML=h;d.scrollTop=scrollY;renderClouds();
   watchDepth();drawPins();
 }
 let io;
@@ -423,11 +467,53 @@ function drawHunt(){
     <div class="note">${heading==null?'The arrow points relative to north (top of the circle). On a phone, allow motion access so it turns with you.':'The arrow turns as you turn. Walk where it points.'}</div>`;
 }
 
-/* ---------- map ---------- */
+/* ---------- explore: map + clouds ---------- */
+const LAYERS=[['every','Everything',null],...BANDS.map(b=>[b.k,b.k==='all'?'Undated':b.lbl,b.bg]),['deep','Deep time','#4a2a1b']];
+let layer='every',openCloud=null;
+const inLayer=p=>layer==='every'||p.era===layer;
+const cut=(s,n)=>s.length>n?s.slice(0,n).replace(/\s+\S*$/,'')+'…':s;
 function drawPins(){
-  if(!map)return;pinLayer.clearLayers();meLayer.clearLayers();
+  if(!map||!here)return;pinLayer.clearLayers();meLayer.clearLayers();
   L.marker([here.lat,here.lon],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18]})}).addTo(meLayer);
-  places.forEach(p=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div class="pin" style="background:${color(p.cat)}"></div>`,iconSize:[16,16]})}).on('click',()=>open(p.pageid)).addTo(pinLayer));
+  places.filter(inLayer).forEach(p=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div class="pin${openCloud==='p'+p.pageid?' hot':''}" style="background:${color(p.cat)}"></div>`,iconSize:[16,16]})})
+    .on('click',()=>{toggleCloud('p'+p.pageid,true)}).addTo(pinLayer));
+}
+function cloudsData(){
+  const c=[],show=k=>layer==='every'||layer===k;
+  if(mystery&&show(mystery.era)) c.push({id:'mys',cls:'mys',k:`Mystery · ${where(mystery)}`,short:cut(mystery.hook,70),
+    more:`<p>${esc(mystery.hook)}</p><div class="btns"><button data-hunt="1" style="background:#fff;color:var(--coral)">Go find it</button></div>`});
+  if(show('all')&&place.road){const core=streetCore();if(core) c.push({id:'street',k:'Your street',dot:'var(--name)',short:`Who was "${core}"?`,
+    more:`<p>You're on <b>${esc(place.road)}</b>. Street names are tiny monuments: usually a person, a family who owned the land, a lost landmark, or a place people traveled toward.</p><div class="btns">${streetLink(core)}</div>`})}
+  if(show('all')&&place.nameWhy?.length) c.push({id:'town',k:'Your town',dot:'var(--name)',short:`Why is it called ${place.town}?`,more:`<p>${place.nameWhy.map(esc).join(' ')}</p>`});
+  if(show('before')&&place.first?.length) c.push({id:'first',k:'Who was here first',dot:'var(--land)',short:`Who lived here before ${place.town||'the maps'}?`,
+    more:place.first.map(s=>`<p>${esc(s)}</p>`).join('')+`<div class="btns"><a href="https://native-land.ca/" target="_blank" rel="noopener">Whose land is this?</a></div>`});
+  places.filter(p=>inLayer(p)&&p!==mystery).sort((a,b)=>BANDS.findIndex(x=>x.k===a.era)-BANDS.findIndex(x=>x.k===b.era)||a.dist-b.dist).forEach(p=>{
+    const known=journal[p.pageid];
+    c.push({id:'p'+p.pageid,cls:known?'seen':'',dot:color(p.cat),k:`${p.year!=null?fmtYear(p.year)+' · ':''}${where(p)}${known?' · ✓':''}`,short:cut(known?p.title:p.hook,72),
+      more:`<p>${esc(p.hook)}</p><div class="btns"><button data-id="${p.pageid}">Open the story</button><a class="alt" href="https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w" target="_blank" rel="noopener">Walk there</a></div>`});
+  });
+  if(rock&&show('deep')){const [n,unit,ctx]=ageText(rock.age);
+    c.push({id:'rock',cls:'deep',k:'Deep time · the ground itself',short:`The rock under you is ${n} ${unit}.`,
+      more:`<p><b>${esc(n)} ${esc(unit)}.</b> ${rock.was?`When it formed, this spot was ${esc(rock.was)}.`:''} ${esc(ctx)}${rock.fossils?' Fossils are sealed in this layer.':''}</p><p style="opacity:.75;font-size:13px">${esc(rock.name)} · ${esc(rock.lith)}</p>`});}
+  return c;
+}
+function renderClouds(){
+  const el=$('#clouds');if(!el)return;
+  const c=cloudsData();
+  el.innerHTML=c.length?c.map(x=>`<div class="cloud ${x.cls||''}${openCloud===x.id?' open':''}" data-cloud="${x.id}" role="button" tabindex="0" aria-expanded="${openCloud===x.id}">
+      <div class="k">${x.dot?`<span class="dot" style="background:${x.dot}"></span>`:''}${esc(x.k)}</div><div class="short">${esc(x.short)}</div><div class="more">${x.more}</div></div>`).join('')
+    :`<div class="cloud"><div class="short">${busy?'Listening for stories…':'Nothing in this layer here.'}</div></div>`;
+  $('#layers').innerHTML=LAYERS.map(([k,l,bg])=>`<button data-layer="${k}" aria-pressed="${layer===k}">${bg?`<i style="background:${bg}"></i>`:''}${esc(l)}</button>`).join('');
+  $('#hud').innerHTML=`<div class="top"><span class="brand">Underfoot</span><button id="relocate">Where am I?</button><button id="digHere">Explore here</button></div>
+    <h1>${esc(place.road||place.town||'…')}</h1><div class="facts">${[place.road&&place.town,elev!=null&&Math.round(elev)+' m above the sea',places.length&&places.length+' stories nearby'].filter(Boolean).map(esc).join(' · ')}</div>`;
+}
+function toggleCloud(id,fromPin){
+  openCloud=openCloud===id&&!fromPin?null:id;
+  renderClouds();drawPins();
+  const el=document.querySelector(`[data-cloud="${id}"]`);
+  if(fromPin&&el)el.scrollIntoView({block:'center',behavior:'smooth'});
+  const p=id[0]==='p'&&places.find(x=>'p'+x.pageid===id)||(id==='mys'&&mystery);
+  if(p&&openCloud&&map)map.flyTo([p.lat,p.lon],Math.max(map.getZoom(),16),{duration:.8});
 }
 function initMap(){
   if(map)return;
@@ -445,7 +531,7 @@ function renderJournal(){
       <div class="stat"><b>${eras.size}/${BANDS.length}</b>layers reached<div class="layerbar">${BANDS.map(b=>`<i style="background:${b.bg}" class="${eras.has(b.k)?'got':''}"></i>`).join('')}</div></div></div>
     <div class="list">${items.length?items.map(([id,j])=>`<a class="card" href="https://en.wikipedia.org/?curid=${esc(id)}" target="_blank" rel="noopener">
       <div class="meta">${esc(j.at)}${j.cat?`<span class="tag" style="background:${color(j.cat)}">${label(j.cat)}</span>`:''}</div><div class="hook">${esc(j.title)}</div>${j.desc?`<div class="meta" style="margin-top:4px">${esc(j.desc)}</div>`:''}</a>`).join('')
-      :'<p style="color:var(--mute)">Nothing yet. Open a story on the Dig screen to start your collection.</p>'}</div>`;
+      :'<p style="color:var(--mute)">Nothing yet. Open a story to start your collection.</p>'}</div>`;
 }
 
 /* ---------- flow ---------- */
@@ -453,12 +539,13 @@ function show(v){
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===v));
   document.querySelectorAll('nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   if(v==='mapv'){initMap();setTimeout(()=>map.invalidateSize(),50)}
+  if(v==='dig'&&!here)$('#dig').innerHTML='';
   if(v==='journal')renderJournal();
 }
 let seq=0;
 async function dig(lat,lon){
   seq++;here={lat,lon};place={};rock=null;elev=null;places=[];mystery=null;busy=1;
-  show('dig');$('#dig').scrollTop=0;render();
+  openCloud=null;if($('#journal').classList.contains('on'))show('mapv');$('#dig').scrollTop=0;render();
   if(map){map.setView([lat,lon],15)}
   await Promise.allSettled([
     loadPlaces().then(render),
@@ -468,6 +555,7 @@ async function dig(lat,lon){
 }
 const DEMOS=[['Tallahassee',30.4383,-84.2807],['New Orleans',29.9584,-90.0644],['Rome',41.8902,12.4922],['Kyoto',35.0116,135.7681],['Edinburgh',55.9486,-3.1999]];
 function intro(msg){
+  if($('#hud'))$('#hud').innerHTML=`<div class="top"><span class="brand">Underfoot</span></div><h1>What's under your feet?</h1><div class="facts">${esc(msg)}</div><div class="demo">${DEMOS.map(([n],i)=>`<button data-demo="${i}">${n}</button>`).join('')}</div>`;
   $('#dig').innerHTML=`<div class="sky" style="min-height:100%"><div class="brand">Underfoot</div>
     <h1 style="margin-top:30vh">What's under your feet?</h1><div class="facts"><span>${esc(msg)}</span></div>
     <div class="demo">${DEMOS.map(([n],i)=>`<button data-demo="${i}">${n}</button>`).join('')}</div></div>`;
@@ -491,6 +579,8 @@ document.addEventListener('click',e=>{
   if(t.closest('[data-found]')){const id=mystery.pageid;stopHunt();open(id);render();return}
   if(t.closest('[data-close]')){$('#detail').classList.remove('open');render();return}
   const dm=t.closest('[data-demo]');if(dm){const d=DEMOS[dm.dataset.demo];return dig(d[1],d[2])}
+  const cl=t.closest('[data-cloud]');if(cl&&!t.closest('button,a')){toggleCloud(cl.dataset.cloud);return}
+  const ly=t.closest('[data-layer]');if(ly){layer=ly.dataset.layer;openCloud=null;renderClouds();drawPins();$('#clouds').scrollTop=0;return}
   const nv=t.closest('nav button');if(nv)return show(nv.dataset.v);
   if(t.closest('#relocate'))return locate();
   if(t.closest('#toMap'))return show('mapv');
@@ -498,9 +588,10 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){$('#detail').classList.remove('open');stopHunt()}
+  if((e.key==='Enter'||e.key===' ')&&e.target.dataset?.cloud){e.preventDefault();toggleCloud(e.target.dataset.cloud)}
   if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('reveal')){e.preventDefault();e.target.click()}
 });
-locate();
+initMap();locate();
 }
 </script>
 </body>
