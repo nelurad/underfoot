@@ -290,6 +290,48 @@ async function loadPlaces(){
   list.forEach(p=>{p.dist=dist(here,p);p.bear=bearing(here,p);p.cat=catOf(p);p.year=yearOf(p);p.era=eraOf(p);p.hook=hookOf(p)});
   places=list;
 }
+/* ---------- fact mining: read whole articles, keep the "whoa" sentences ---------- */
+const WOW=[
+  [/\b(world'?s|in the world|on earth|on the planet)\b/i,4],
+  [/\b(largest|longest|tallest|oldest|biggest|smallest|deepest|highest|fastest|steepest|widest|narrowest|heaviest|earliest)\b/i,3],
+  [/\bsecond only\b|\bone of (the )?(only|few|five|three|four|ten|two|last)\b|\bonly (one|two|three|surviving|remaining)\b/i,3],
+  [/\b(haunted|ghosts?|legend\w*|myster\w*|secret\w*|tunnels?|buried|curse\w*|rumou?r\w*|treasure|skeletons?|remains of|duel|explosion|escaped|smuggl\w*|bootleg\w*|speakeasy|hidden|vanished|disappeared|lynch\w*|massacre|shipwreck|meteor\w*|sinkhole)\b/i,3],
+  [/\b(in the (United States|country|nation|state|South|U\.S\.|Southeast|Western Hemisphere)|in (America|North America|Europe|Florida))\b/i,2],
+  [/\b(first|last surviving|last remaining|record|unique|never)\b/i,2],
+  [/\b(nicknamed|by accident|accidentally|by mistake|unusual|strange|bizarre|famous\w*|infamous|surprising\w*|ironically|believed to)\b/i,2],
+  [/\b(slaves?|enslaved|segregat\w*|sit-ins?|protest\w*|riots?|civil rights|freedom)\b/i,2],
+  [/\b(originally|once|formerly|before it became|used to be|was moved|burned|demolished)\b/i,1],
+  [/\b1[0-8]\d\d\b/,1],
+];
+const MEH=/\b(season|touchdowns?|scored|coach\w*|championship|conference|NCAA|playoffs?|enrollment|is located|is situated|is a census|square feet|zip code|population was|median|per capita|households)\b|\d+(st|nd|rd|th) (largest|oldest|biggest)/i;
+function bestFact(text,title){
+  const paras=(text||'').split(/\n+/).filter(x=>x&&!/^=+/.test(x.trim()));
+  let best=null,score=0,first=true;
+  for(const para of paras) for(const sRaw of para.replace(/\b(v|vs|St|Dr|Mr|Mrs|Ms|Jr|Sr|Mt|Ft|Inc|Co|No|Gen|Gov|Col|Capt|Rev|U\.S|[A-Z])\. /g,'$1.§').split(/(?<=[.!?])\s+(?=[A-Z"“'(])/)){
+    const t=sRaw.replace(/§/g,' ').trim();
+    if(t.length<45||t.length>280||/may refer to|\bcoordinates\b|==/.test(t)){first=false;continue}
+    let sc=WOW.reduce((a,[re,w])=>a+(re.test(t)?w:0),0);
+    if(MEH.test(t))sc-=3;
+    if(first)sc-=3;first=false;
+    if(/^(It|This|They|These|He|She)\b/.test(t))sc-=1; // pronoun starts read badly out of context
+    if(sc>score){score=sc;best=t}
+  }
+  return score>=4?{fact:best,score}:null;
+}
+async function loadFacts(){
+  const mine=seq,todo=places.slice().sort((a,b)=>a.dist-b.dist).slice(0,50);
+  let i=0;
+  const worker=async()=>{while(i<todo.length){const p=todo[i++];
+    try{const d=await api(WP,{action:'query',pageids:p.pageid,prop:'extracts',explaintext:1});
+      if(mine!==seq)return;
+      const f=bestFact(Object.values(d.query?.pages||{})[0]?.extract,p.title);
+      if(f){p.fact=f.fact;p.factScore=f.score;
+        const base=p.title.replace(/\s*\(.*\)$/,'').split(',')[0];
+        p.hook=f.fact.split(base).join('This place').replace(/^(The |A )?This place/,'This place');p.intrigue=true}
+    }catch{}}};
+  await Promise.all(Array.from({length:6},worker));
+  if(mine===seq){mystery=null}
+}
 
 /* ---------- where you're standing ---------- */
 async function loadPlace(){
@@ -371,7 +413,7 @@ function render(){
   const byEra={};places.forEach(p=>(byEra[p.era]??=[]).push(p));
   Object.values(byEra).forEach(a=>a.sort((x,y)=>(x.year??0)-(y.year??0)||x.dist-y.dist));
   mystery=mystery&&places.includes(mystery)&&!journal[mystery.pageid]?mystery:
-    places.filter(p=>p.intrigue&&!journal[p.pageid]&&p.dist>200&&p.dist<2500).sort((a,b)=>a.dist-b.dist)[0]||null;
+    places.filter(p=>p.intrigue&&!journal[p.pageid]&&p.dist>200&&p.dist<2500&&p.title!==place.townTitle).sort((a,b)=>(b.factScore||0)-(a.factScore||0)||a.dist-b.dist)[0]||null;
   const seen=places.filter(p=>journal[p.pageid]).length;
   let h=`<div id="gauge"><span id="gaugeT">Surface</span></div>
   <div class="sky" data-depth="Surface">
@@ -433,7 +475,7 @@ function open(id){
     <div class="body">
       <div class="meta"><span class="tag" style="background:${color(p.cat)}">${label(p.cat)}</span></div>
       <h2>${esc(p.title)}</h2>${p.description?`<div class="desc">${esc(p.description)}</div>`:''}
-      <div class="q">${esc(p.hook)}</div>
+      <div class="q">${esc(p.fact?'Did you know? '+p.fact:p.hook)}</div>
       ${facts.map(([k,v])=>`<div class="fact"><b>${k}</b><span>${esc(v)}</span></div>`).join('')}
       <div style="height:14px"></div>${paras}
       <div class="actions"><a href="https://en.wikipedia.org/?curid=${p.pageid}" target="_blank" rel="noopener">Keep reading</a>
@@ -494,15 +536,19 @@ function cloudsData(){
   if(show('all')&&place.nameWhy?.length) c.push({id:'town',k:'Your town',dot:'var(--name)',short:`Why is it called ${place.town}?`,more:`<p>${place.nameWhy.map(esc).join(' ')}</p>`});
   if(show('before')&&place.first?.length) c.push({id:'first',k:'Who was here first',dot:'var(--land)',short:`Who lived here before ${place.town||'the maps'}?`,
     more:place.first.map(s=>`<p>${esc(s)}</p>`).join('')+`<div class="btns"><a href="https://native-land.ca/" target="_blank" rel="noopener">Whose land is this?</a></div>`});
-  places.filter(p=>inLayer(p)&&p!==mystery).sort((a,b)=>BANDS.findIndex(x=>x.k===a.era)-BANDS.findIndex(x=>x.k===b.era)||a.dist-b.dist).forEach(p=>{
-    const known=journal[p.pageid];
-    c.push({id:'p'+p.pageid,cls:known?'seen':'',dot:color(p.cat),k:`${p.year!=null?fmtYear(p.year)+' · ':''}${where(p)}${known?' · ✓':''}`,short:cut(known?p.title:p.hook,72),
-      more:`<p>${esc(p.hook)}</p><div class="btns"><button data-id="${p.pageid}">Open the story</button><a class="alt" href="https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w" target="_blank" rel="noopener">Walk there</a></div>`});
-  });
+  const facts=places.filter(p=>inLayer(p)&&p!==mystery&&p.fact&&p.title!==place.townTitle).sort((a,b)=>b.factScore-a.factScore||a.dist-b.dist);
+  const top=facts.slice(0,2);c.splice(mystery&&show(mystery.era)?1:0,0,...top.map(factCloud));
+  facts.slice(2).forEach(p=>c.push(factCloud(p)));
+  if(!facts.length&&busy) c.push({id:'wait',k:'Reading every article nearby…',short:'Looking for the strangest facts around you.',more:''});
   if(rock&&show('deep')){const [n,unit,ctx]=ageText(rock.age);
     c.push({id:'rock',cls:'deep',k:'Deep time · the ground itself',short:`The rock under you is ${n} ${unit}.`,
       more:`<p><b>${esc(n)} ${esc(unit)}.</b> ${rock.was?`When it formed, this spot was ${esc(rock.was)}.`:''} ${esc(ctx)}${rock.fossils?' Fossils are sealed in this layer.':''}</p><p style="opacity:.75;font-size:13px">${esc(rock.name)} · ${esc(rock.lith)}</p>`});}
   return c;
+}
+function factCloud(p){
+    const known=journal[p.pageid];
+    return {id:'p'+p.pageid,cls:known?'seen':'',dot:color(p.cat),k:`${p.title} · ${where(p)}${known?' · ✓':''}`,short:cut(p.fact,110),
+      more:`<p>${esc(p.fact)}</p><div class="btns"><button data-id="${p.pageid}">Open the story</button><a class="alt" href="https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w" target="_blank" rel="noopener">Walk there</a></div>`};
 }
 function renderClouds(){
   const el=$('#clouds');if(!el)return;
@@ -511,7 +557,7 @@ function renderClouds(){
   el.innerHTML=(c.length?c.map(x=>`<div class="cloud ${x.cls||''}${openCloud===x.id?' open':''}" data-cloud="${x.id}" role="button" tabindex="0" aria-expanded="${openCloud===x.id}">
       <div class="k">${x.dot?`<span class="dot" style="background:${x.dot}"></span>`:''}${esc(x.k)}</div><div class="short">${esc(x.short)}</div><div class="more">${x.more}</div></div>`).join('')
     :`<div class="cloud"><div class="short">${busy?'Listening for stories…':'Nothing in this layer here.'}</div></div>`)
-    +(c.length>3?`<button class="more-pill" data-more>${showAll?'Hide stories':`More stories (${c.length-3})`}</button>`:'');
+    +(c.length>3?`<button class="more-pill" data-more>${showAll?'Hide':`More facts (${c.length-3})`}</button>`:'');
   $('#layers').innerHTML=LAYERS.map(([k,l,bg])=>`<button data-layer="${k}" aria-pressed="${layer===k}">${bg?`<i style="background:${bg}"></i>`:''}${esc(l)}</button>`).join('');
   $('#hud').innerHTML=`<div class="top"><div style="flex:1;min-width:0"><h1>${esc(place.road||place.town||'…')}</h1><div class="facts">${[place.road&&place.town,elev!=null&&Math.round(elev)+' m above the sea',places.length&&places.length+' stories nearby'].filter(Boolean).map(esc).join(' · ')}</div></div>
     <button id="relocate" aria-label="Where am I">◎</button><button id="digHere">Explore here</button></div>`;
@@ -557,7 +603,7 @@ async function dig(lat,lon){
   openCloud=null;if($('#journal').classList.contains('on'))show('mapv');$('#dig').scrollTop=0;render();
   if(map){map.setView([lat,lon],16)}
   await Promise.allSettled([
-    loadPlaces().then(render),
+    loadPlaces().then(render).then(loadFacts).then(render),
     loadPlace().then(render),
     loadEarth().then(render)]);
   busy=0;render();
