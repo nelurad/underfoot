@@ -131,6 +131,14 @@ nav button[aria-current=page]::before{content:'';display:block;width:28px;height
 #layers{position:absolute;z-index:560;left:0;right:0;bottom:0;display:flex;gap:6px;overflow-x:auto;padding:10px 10px 12px;scrollbar-width:none;background:linear-gradient(0deg,rgba(0,0,0,.25),transparent)}
 #layers button{flex:none;border:0;border-radius:18px;min-height:38px;padding:0 13px;font-weight:600;font-size:13px;background:rgba(255,255,255,.95);color:#1b2233;box-shadow:0 2px 6px rgba(0,0,0,.18)}
 #layers button[aria-pressed=true]{background:#1b2233;color:#fff}
+#layers .sep{flex:none;width:2px;margin:6px 4px;border-radius:1px;background:rgba(255,255,255,.85)}
+.cloud .ph{display:block;width:100%;max-height:190px;object-fit:cover;border-radius:16px;margin:2px 0 4px}
+.cloud .cr{font-size:11px;opacity:.65;margin-bottom:6px;line-height:1.3}
+.cloud .zoo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.cloud .zoo a{display:flex!important;flex-direction:column;align-items:stretch!important;min-height:0!important;padding:0!important;background:none!important;color:#1b2233!important;border-radius:12px!important;font:600 12.5px/1.25 Inter,sans-serif!important}
+.cloud .zoo img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;margin-bottom:3px}
+.cloud .zoo span{font-weight:400;color:#5d6474;font-size:11.5px}
+.cloud .fos{margin:0 0 8px;padding-left:18px}.cloud .fos li{margin-bottom:3px}
 #layers i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .pin.hot{transform:scale(1.7);box-shadow:0 0 0 6px rgba(255,90,54,.45)}
 .leaflet-control-attribution{font-size:10px}
@@ -199,13 +207,16 @@ nav button[aria-current=page]::before{content:'';display:block;width:28px;height
 const WP='https://en.wikipedia.org/w/api.php',WD='https://www.wikidata.org/w/api.php';
 const NOW=new Date().getFullYear();
 const CATS={
-  water:{label:'Water',color:'var(--water)',re:/\b(river|creek|lake|spring|springs|bay|stream|pond|swamp|marsh|canal|bayou|sinkhole|aquifer|waterfall|harbor|harbour|estuary|reservoir|dam)\b/i},
-  land:{label:'Old land',color:'var(--land)',re:/\b(native|indigenous|tribe|tribal|apalachee|seminole|muscogee|mound|mounds|archaeolog\w*|prehistoric|first nations|aboriginal|burial|pueblo)\b/i},
+  wildlife:{label:'Animals',color:'var(--life)',re:/\b(wildlife|refuge|sanctuary|zoo|zoological|aquarium|rookery|aviary|hatchery|birds?|birding|manatees?|alligators?|bears?|deer|turtles?|bats?|eagles?|herons?|egrets?|bison|wolves|wolf|endangered species)\b/i},
+  nature:{label:'Natural history',color:'var(--water)',re:/\b(river|creek|lake|spring|springs|bay|stream|pond|swamp|marsh|bayou|sinkhole|aquifer|waterfall|estuary|caves?|caverns?|karst|fossils?|geolog\w*|hills?|ridge|bluff|canyon|island|beach|dunes?|volcan\w*|glacier|crater|forest|preserve|reserve|botanical|garden|park|oak|trees?|nature|wetlands?|prairie|meteor\w*)\b/i},
+  native:{label:'Native history',color:'var(--land)',re:/\b(native americans?|indigenous|tribes?|tribal|apalachee|seminoles?|muscogee|creek nation|cherokee|choctaw|chickasaw|timucua|calusa|lakota|sioux|navajo|apache|ojibwe|iroquois|haudenosaunee|powhatan|lenape|mohawk|pueblo|mounds?|mississippian culture|paleo-?indians?|archaeolog\w*|prehistoric|first nations|aboriginal|trail of tears|indian removal|reservation)\b/i},
+  history:{label:'History',color:'var(--past)',re:/\b(historic\w*|national register|civil war|confederate|union army|revolutionary|colonial|plantation|slaves?|enslaved|segregat\w*|civil rights|president|governor|capitol|statehouse|courthouse|battle|fort|territor\w*|reconstruction|cemetery|founded|built in|demolished|former|formerly|ruins|abandoned|mission|museum|church|depot|station|house)\b/i},
   name:{label:'Names',color:'var(--name)',re:/\b(street|road|avenue|boulevard|highway|named (after|for)|parkway|lane|plaza|square)\b/i},
-  past:{label:'The past',color:'var(--past)',re:/\b(historic|national register|built in|demolished|former|formerly|civil war|plantation|cemetery|battle|founded|ruins|abandoned|mission)\b/i},
-  life:{label:'Living things',color:'var(--life)',re:/\b(park|forest|garden|preserve|reserve|wildlife|tree|trees|nature|habitat|oak|botanical|refuge)\b/i},
 };
-const ORDER=['land','water','name','past','life'];
+const TOPICS=['wildlife','nature','native','history','name'];
+// a park, river or swamp counts as an animal place only when its article is about what lives there
+const WILD_PLACE=/\b(park|forest|preserve|reserve|refuge|wetlands?|swamp|marsh|springs?|river|lake|island|bay|sanctuary)\b/i;
+const ANIMAL_WORDS=/\b(home to|habitat for|wildlife|nesting|rookery|manatees?|alligators?|black bears?|bears|deer|otters?|herons?|egrets?|eagles?|ospreys?|bats|foxes|bobcats?|turtles|tortoises?|snakes|frogs|salamanders|butterfl\w+|migrat\w+ birds|bird species|species of (birds|fish|mammals|reptiles))\b/gi;
 const INTRIGUE=/\b(named (after|for)|originally|once|formerly|legend|myster\w*|haunted|oldest|first|only|lost|buried|abandoned|destroyed|burned|rumou?r\w*|secret|unknown|disappear\w*|ancient|believed|nicknamed|meaning|means|demolished|moved|rediscovered|controvers\w*|unusual|executed|slaves?|enslaved|fire|flood|hurricane)\b/i;
 // the layers, top to bottom. colors are the ground itself.
 const BANDS=[
@@ -227,7 +238,7 @@ const ROCK=[
   [/shale|mudstone|clay|silt|mud/i,'quiet, muddy water'],
 ];
 
-let map,meLayer,pinLayer,here=null,place={},rock=null,elev=null,places=[],busy=0,mystery=null;
+let map,meLayer,pinLayer,here=null,place={},rock=null,elev=null,places=[],busy=0,mystery=null,wild=[],wildRisk=null,fossils=null;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -251,13 +262,21 @@ const SPARK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2l1.6 5.4L
 const walkUrl=p=>/iPhone|iPad|Macintosh/.test(navigator.userAgent)?`https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w`:`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking`;
 const fmtYear=y=>y<0?`${-y} BCE`:String(y);
 const color=c=>c==='misc'?'var(--misc)':CATS[c].color;
-const label=c=>c==='misc'?'Other':CATS[c].label;
+const inUS=()=>/United States/.test(place.region||'')||(!place.region&&here&&here.lat>24&&here.lat<50&&here.lon>-125&&here.lon<-66);
+const label=c=>c==='misc'?'Other':c==='history'&&inUS()?'American history':CATS[c].label;
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const andList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 
 /* ---------- places ---------- */
 function catOf(p){
-  const head=p.title+' '+(p.description||''),txt=head+' '+(p.extract||'').slice(0,600);
-  for(const k of ORDER) if(CATS[k].re.test(head)) return k;
-  for(const k of ORDER) if(CATS[k].re.test(txt)) return k;
+  const head=p.title+' '+(p.description||''),txt=head+' '+(p.extract||'').slice(0,900);
+  if(CATS.native.re.test(head)) return 'native';
+  // a park or "site" whose article is about the people who lived there before
+  if(/\b(site|park|village|town|capital)\b/i.test(head)&&/\b(archaeolog\w*|indigenous|native american|mounds?|prehistoric|paleo-?indian)\b/i.test(txt)) return 'native';
+  const animalHits=new Set((txt.match(ANIMAL_WORDS)||[]).map(s=>s.toLowerCase()));
+  if(CATS.wildlife.re.test(head)||(WILD_PLACE.test(head)&&(animalHits.size>=2||/home to|habitat for|wildlife/i.test(txt)))) return 'wildlife';
+  for(const k of ['name','nature','history']) if(CATS[k].re.test(head)) return k;
+  for(const k of ['native','wildlife','history','nature','name']) if(CATS[k].re.test(txt)) return k;
   return 'misc';
 }
 function yearOf(p){
@@ -267,7 +286,7 @@ function yearOf(p){
   const ys=m.map(Number).filter(y=>y<=NOW);return ys.length?Math.min(...ys):null;
 }
 function eraOf(p){
-  if((p.cat==='land'&&(p.year==null||p.year<1800))||(p.year!=null&&p.year<1500)) return 'before';
+  if((p.cat==='native'&&(p.year==null||p.year<1800))||(p.year!=null&&p.year<1500)) return 'before';
   if(p.year==null) return 'all';
   return p.year>=1950?'modern':p.year>=1900?'c20':p.year>=1800?'c19':'early';
 }
@@ -319,19 +338,95 @@ const WOW=[
   [/\b1[0-8]\d\d\b/,1],
 ];
 const MEH=/\b(season|touchdowns?|scored|coach\w*|championship|conference|NCAA|playoffs?|enrollment|is located|is situated|is a census|square feet|zip code|population was|median|per capita|households)\b|\d+(st|nd|rd|th) (largest|oldest|biggest)/i;
-function bestFact(text,title){
+// animal articles: what's surprising is behavior, size, origin
+const ANIMAL_WOW=[
+  [/\b(invasive|introduced|native to|stowaways?|escaped|released into)\b/i,2],
+  [/\b(can (live|grow|reach|eat|survive|swim|fly|run|change|detect|hear|see|smell)|lives? (up to|for)|up to \d|capable of|able to)\b/i,2],
+  [/\b(mimic\w*|venom\w*|poison\w*|toxic|migrat\w*|hibernat\w*|nocturnal|cannibal\w*|regrow\w*|camouflage|courtship|dewlap|playing dead|tool use)\b/i,2],
+  [/\b(state (bird|animal|reptile|insect|butterfly|mammal|fish|amphibian)|national (bird|animal))\b/i,3],
+];
+const ANIMAL_MEH=/\b(subspecies|synonym\w*|taxonom\w*|genus|described by|binomial|clade|phylogen\w*|holotype|specimens?|morphological|IUCN|CFR|permits?|regulations?|statutes?)\b|\bPart \d/i;
+function bestFact(text,title,opt={}){
   const paras=(text||'').split(/\n+/).filter(x=>x&&!/^=+/.test(x.trim()));
+  const wow=[...WOW,...(opt.extra||[])],meh=opt.meh||MEH;
   let best=null,score=0,first=true;
   for(const para of paras) for(const sRaw of para.replace(/\b(v|vs|St|Dr|Mr|Mrs|Ms|Jr|Sr|Mt|Ft|Inc|Co|No|Gen|Gov|Col|Capt|Rev|U\.S|[A-Z])\. /g,'$1.§').split(/(?<=[.!?])\s+(?=[A-Z"“'(])/)){
     const t=sRaw.replace(/§/g,' ').trim();
     if(t.length<45||t.length>280||/may refer to|\bcoordinates\b|==/.test(t)){first=false;continue}
-    let sc=WOW.reduce((a,[re,w])=>a+(re.test(t)?w:0),0);
-    if(MEH.test(t))sc-=3;
+    let sc=wow.reduce((a,[re,w])=>a+(re.test(t)?w:0),0);
+    if(meh.test(t))sc-=3;
     if(first)sc-=3;first=false;
     if(/^(It|This|They|These|He|She)\b/.test(t))sc-=1; // pronoun starts read badly out of context
     if(sc>score){score=sc;best=t}
   }
-  return score>=4?{fact:best,score}:null;
+  return score>=(opt.min??4)?{fact:best,score}:null;
+}
+
+/* ---------- animals people actually see here (iNaturalist) ---------- */
+const INAT='https://api.inaturalist.org/v1/observations/species_counts?';
+const inatMap=a=>`https://www.inaturalist.org/observations?lat=${here.lat.toFixed(4)}&lng=${here.lon.toFixed(4)}&radius=5&taxon_id=${a.id}&quality_grade=research`;
+async function loadWildlife(){
+  const mine=seq,base=`${INAT}lat=${here.lat}&lng=${here.lon}&radius=5&quality_grade=research&captive=false&iconic_taxa=Aves,Mammalia,Reptilia,Amphibia,Actinopterygii,Insecta,Arachnida,Mollusca`;
+  const [top,risk]=await Promise.allSettled([getJSON(base+'&per_page=12'),getJSON(base+'&threatened=true&per_page=30')]);
+  if(mine!==seq)return;
+  const mk=r=>{const t=r.taxon||{};return {id:t.id,name:cap(t.preferred_common_name||t.name),sci:t.name,count:r.count,
+    photo:t.default_photo?.medium_url,credit:t.default_photo?.attribution,wiki:t.wikipedia_url,status:t.conservation_status}};
+  wild=top.status==='fulfilled'?(top.value.results||[]).map(mk).filter(a=>a.id):[];
+  // only say "at risk" when the listing itself says vulnerable or worse
+  const r=risk.status==='fulfilled'?(risk.value.results||[]).map(mk).filter(a=>a.status?.iucn>=30&&a.status.status_name):[];
+  wildRisk=r[0]?(wild.find(a=>a.id===r[0].id)||r[0]):null;
+  render();
+  const todo=[...wild.slice(0,10),wildRisk].filter((a,i,arr)=>a&&a.wiki&&arr.indexOf(a)===i);
+  let i=0;
+  const worker=async()=>{while(i<todo.length){const a=todo[i++];
+    try{const title=decodeURIComponent((a.wiki.split('/wiki/')[1]||'').replace(/_/g,' '));if(!title)continue;
+      const d=await api(WP,{action:'query',titles:title,prop:'extracts',explaintext:1,redirects:1});
+      if(mine!==seq)return;
+      const f=bestFact(Object.values(d.query?.pages||{})[0]?.extract,title,{extra:ANIMAL_WOW,meh:ANIMAL_MEH,min:3});
+      if(f){a.fact=f.fact;a.score=f.score}
+    }catch{}}};
+  await Promise.all(Array.from({length:4},worker));
+}
+
+/* ---------- fossils dug up nearby (Paleobiology Database) ---------- */
+// most specific first; the number is how much it makes a person say "wait, here?"
+const FOSSIL=[
+  [/Smilodon/,'saber-toothed cats',10],[/Tyrannosaur/,'tyrannosaurs',10],
+  [/Saurischia|Ornithischia|Dinosauria|Theropoda|Sauropod|Ceratopsidae|Hadrosauridae|Ornithopoda/,'dinosaurs',9],
+  [/Otodus|Carcharocles|Megalodon/,'megalodon sharks',9],[/Mammuthus|Elephantidae/,'mammoths',8],[/Mammutidae|Mammut\b/,'mastodons',8],
+  [/Megatheriidae|Megalonychidae|Mylodontidae|Nothrotheriidae/,'giant ground sloths',8],[/Glyptodont|Pampatheriidae/,'car-sized armadillos',8],
+  [/Mosasauridae/,'mosasaurs',8],[/Plesiosauria|Elasmosauridae|Pliosauridae/,'plesiosaurs',8],[/Pterosauria/,'pterosaurs',8],
+  [/Eurypterida/,'sea scorpions',7],[/Gomphotheriidae|Proboscidea/,'ancient elephants',7],
+  [/Rhinocerotidae/,'rhinos',7],[/Camelidae/,'camels',7],[/Cetacea|Basilosauridae|Odontoceti|Mysticeti/,'whales',7],
+  [/Hippopotamidae/,'hippos',6],[/Equidae/,'ancient horses',6],[/Chalicotheriidae/,'clawed horse-cousins',6],[/Felidae/,'big cats',6],
+  [/Amphicyonidae/,'bear-dogs',6],[/Ursidae/,'bears',6],[/Sirenia|Dugongidae|Trichechidae/,'sea cows',6],[/Crocodylidae|Gavialidae/,'crocodiles',6],
+  [/Trilobita/,'trilobites',6],[/Canidae/,'ancient dogs',5],[/Tapiridae/,'tapirs',5],[/Alligatoridae/,'alligators',5],
+  [/Ammonoidea|Ammonitida/,'ammonites',5],
+  [/Myliobatiformes|Rajiformes/,'rays',3],[/Pristidae/,'sawfish',5],
+  [/Lamniformes|Carcharhiniformes|Hexanchiformes|Squaliformes|Chondrichthyes|Elasmobranchii/,'sharks',5],
+  [/Testudinidae/,'tortoises',4],[/Testudines/,'turtles',4],[/Boidae/,'boas',4],[/Aves/,'birds',4],
+  [/Mammalia/,'mammals',3],[/Reptilia/,'reptiles',3],[/Insecta/,'insects',3],
+  [/Osteichthyes|Actinopteri/,'fish',2],[/Echinoidea/,'sea urchins',2],[/Crinoidea/,'sea lilies',2],[/Anthozoa|Scleractinia/,'corals',2],
+  [/Thecostraca/,'barnacles',1],[/Bivalvia/,'clams and oysters',1],[/Gastropoda/,'snails',1],[/Brachiopoda|Rhynchonellata|Strophomenata/,'lamp shells',1],
+];
+async function loadFossils(){
+  const mine=seq,dl=0.18,dn=0.18/Math.cos(here.lat*Math.PI/180);
+  const d=await getJSON(`https://paleobiodb.org/data1.2/occs/list.json?lngmin=${(here.lon-dn).toFixed(4)}&lngmax=${(here.lon+dn).toFixed(4)}&latmin=${(here.lat-dl).toFixed(4)}&latmax=${(here.lat+dl).toFixed(4)}&show=coords,class&limit=3000`);
+  if(mine!==seq)return;
+  const g={};
+  for(const r of d.records||[]){
+    const key=[r.cll,r.odl,r.fml,r.gnl,r.tna].join(' '),f=FOSSIL.find(([re])=>re.test(key));if(!f||r.lat==null)continue;
+    const x=g[f[1]]??={what:f[1],w:f[2],n:0,ages:[],dist:Infinity,genus:null};
+    x.n++;x.ages.push((Number(r.eag)+Number(r.lag))/2);x.dist=Math.min(x.dist,dist(here,{lat:+r.lat,lon:+r.lng}));
+    if(!x.genus&&r.gnl&&!/NO_/.test(r.gnl))x.genus=r.gnl.replace(/\s*\(.*\)/,'');
+  }
+  const list=Object.values(g).map(x=>({...x,age:x.ages.sort((a,b)=>a-b)[x.ages.length>>1]})).filter(x=>x.age>=0).sort((a,b)=>b.w-a.w||b.n-a.n);
+  fossils=list.length?list:null;
+}
+function fossilHeadline(){
+  const big=fossils.filter(x=>x.w>=3).slice(0,3);
+  if(!big.length){const f=fossils[0];return `Fossil ${f.what} have been dug up ${fmtDist(f.dist)} from here, about ${ageText(f.age).slice(0,2).join(' ')}.`}
+  return `${cap(andList(big.map(x=>x.what)))} once lived around here. Their fossils turned up within ${fmtDist(Math.max(...big.map(x=>x.dist)))} of you.`;
 }
 async function loadFacts(){
   const mine=seq,todo=places.slice().sort((a,b)=>a.dist-b.dist).slice(0,50);
@@ -446,7 +541,8 @@ function render(){
   BANDS.forEach((b,i)=>{
     const list=byEra[b.k]||[];
     let inner='';
-    if(b.k==='all') inner=streetQuestion()+townQuestion()+list.map(storyCard).join('');
+    if(b.k==='all') inner=streetQuestion()+townQuestion()+(wild.length?`<div class="card"><div class="meta"><span class="tag" style="background:var(--life)">Animal neighbors</span>within 5 km</div>
+      <div class="hook">Most spotted here: ${wild.slice(0,4).map(a=>esc(a.name)).join(', ')}.</div>${wild.filter(a=>a.fact).slice(0,2).map(a=>`<p style="margin:8px 0 0"><b>${esc(a.name)}:</b> ${esc(a.fact)}</p>`).join('')}</div>`:'')+list.map(storyCard).join('');
     else if(b.k==='before'){
       inner=(place.first?.length?`<div class="card"><div class="meta"><span class="tag" style="background:var(--land)">From the history of ${esc(place.town)}</span></div>${place.first.map(s=>`<p style="margin:8px 0 0">${esc(s)}</p>`).join('')}</div>`:'')
         +list.map(storyCard).join('')
@@ -465,6 +561,9 @@ function render(){
       <div class="story">${rock.was?`When this rock formed, the spot you're standing on was ${esc(rock.was)}.`:`The rock beneath you is the ${esc(rock.name)}.`}</div>
       <div>${esc(ctx)}${rock.fossils?' Fossils of the creatures that lived then are sealed in this layer.':''}</div>
       <div class="small">${esc(rock.name)}${rock.period?' · '+esc(rock.period):''} · ${esc(rock.lith)}</div></div></section>`;
+    if(fossils) h+=`<section class="band dark" style="background:#3b2116" data-depth="Fossils"><div class="lbl">Natural history</div><h2>Who lived here before people</h2>
+      <div class="rock"><div class="story">${esc(fossilHeadline())}</div><ul style="margin:0;padding-left:20px">${fossils.slice(0,6).map(x=>`<li>${esc(cap(x.what))}: about ${esc(ageText(x.age).slice(0,2).join(' '))}, ${esc(fmtDist(x.dist))} away</li>`).join('')}</ul>
+      <div class="small">From the Paleobiology Database. Locations are approximate.</div></div></section>`;
   } else if(busy) h+=`<section class="band dark" style="background:#4a2a1b"><div class="lbl">Deep time</div><h2>The ground itself</h2><div class="none">Reading the rock…</div></section>`;
   h+=`<div class="bedrock" style="background:#24150e">You've reached bedrock.<br><button id="toMap">Dig somewhere else</button></div>`;
   d.innerHTML=h;d.scrollTop=scrollY;renderClouds();
@@ -532,9 +631,11 @@ function drawHunt(){
 }
 
 /* ---------- explore: map + clouds ---------- */
-const LAYERS=[['every','Everything',null],...BANDS.map(b=>[b.k,b.k==='all'?'Undated':b.lbl,b.bg]),['deep','Deep time','#4a2a1b']];
-let layer='every',openCloud=null,showAll=false;
-const inLayer=p=>layer==='every'||p.era===layer;
+const ERAS=[...BANDS.map(b=>[b.k,b.k==='all'?'Undated':b.lbl,b.bg]),['deep','Deep time','#4a2a1b']];
+let layer='every',topic='all',openCloud=null,showAll=false;
+const okEra=e=>layer==='every'||layer===e,okTop=c=>topic==='all'||topic===c;
+const shows=(era,cat)=>okEra(era)&&okTop(cat);
+const inLayer=p=>shows(p.era,p.cat);
 const cut=(s,n)=>s.length>n?s.slice(0,n).replace(/\s+\S*$/,'')+'…':s;
 function drawPins(){
   if(!map||!here)return;pinLayer.clearLayers();meLayer.clearLayers();
@@ -542,22 +643,52 @@ function drawPins(){
   places.filter(inLayer).forEach(p=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div class="pin${openCloud==='p'+p.pageid?' hot':''}" style="background:${color(p.cat)}"></div>`,iconSize:[16,16]})})
     .on('click',()=>{toggleCloud('p'+p.pageid,true)}).addTo(pinLayer));
 }
+const photo=a=>a.photo?`<img class="ph" src="${esc(a.photo)}" alt="${esc(a.name)}" loading="lazy"><div class="cr">${esc(a.credit||'')} · iNaturalist</div>`:'';
+function animalCloud(a){
+  return {id:'a'+a.id,dot:'var(--life)',k:`${a.name} · seen ${a.count.toLocaleString()}× near you`,short:cut(a.fact,110),sparkHref:a.wiki,
+    more:`${photo(a)}<p>${esc(a.fact)}</p><div class="btns"><a class="spark" href="${esc(a.wiki)}" target="_blank" rel="noopener">${SPARK}Curious to learn more!</a><a class="alt" href="${inatMap(a)}" target="_blank" rel="noopener">Where it's spotted</a></div>`};
+}
+function wildClouds(){
+  const out=[];if(!wild.length)return out;
+  const t=wild[0];
+  out.push({id:'wild',dot:'var(--life)',k:'Animal neighbors · within 5 km',short:`The animal people spot most around here: the ${t.name}, seen ${t.count.toLocaleString()} times. Who else lives here?`,
+    more:`<div class="zoo">${wild.slice(0,8).map(a=>`<a href="${inatMap(a)}" target="_blank" rel="noopener">${a.photo?`<img src="${esc(a.photo)}" alt="" loading="lazy">`:''}<b>${esc(a.name)}</b><span>${a.count.toLocaleString()} sightings</span></a>`).join('')}</div><p class="cr">Counts are sightings people logged on iNaturalist within 5 km, so animals near busy places get seen more.</p>`});
+  if(wildRisk){const a=wildRisk;
+    out.push({id:'risk',dot:'var(--life)',k:'At risk · lives near you',short:`A species listed as ${a.status.status_name} lives near you: the ${a.name}.`,sparkHref:a.wiki,
+      more:`${photo(a)}<p>The ${esc(a.name)} is listed as <b>${esc(a.status.status_name)}</b>${a.status.authority?` by ${esc(a.status.authority)}`:''}. People have spotted it ${a.count.toLocaleString()} times within 5 km.</p>${a.fact?`<p>${esc(a.fact)}</p>`:''}
+      <div class="btns">${a.wiki?`<a class="spark" href="${esc(a.wiki)}" target="_blank" rel="noopener">${SPARK}Curious to learn more!</a>`:''}<a class="alt" href="${inatMap(a)}" target="_blank" rel="noopener">Where it's spotted</a></div>`});}
+  return out;
+}
+function fossilCloud(){
+  return {id:'fossil',cls:'deep',k:'Natural history · fossils nearby',short:fossilHeadline(),
+    more:`<p>${esc(fossilHeadline())}</p><ul class="fos">${fossils.slice(0,8).map(x=>`<li><b>${esc(cap(x.what))}</b>${x.genus?` <i>(${esc(x.genus)})</i>`:''}: about ${esc(ageText(x.age).slice(0,2).join(' '))}, ${esc(fmtDist(x.dist))} away</li>`).join('')}</ul>
+      <p class="cr">From the Paleobiology Database. Fossil locations are often recorded roughly.</p>${fossils[0].genus?`<div class="btns"><a class="spark" href="https://en.wikipedia.org/wiki/${encodeURIComponent(fossils[0].genus)}" target="_blank" rel="noopener">${SPARK}Curious to learn more!</a></div>`:''}`};
+}
 function cloudsData(){
-  const c=[],show=k=>layer==='every'||layer===k;
-  if(mystery&&show(mystery.era)) c.push({id:'mys',cls:'mys',k:`Mystery · ${where(mystery)}`,short:cut(mystery.hook,70),
+  const lead=[],rest=[];
+  if(mystery&&inLayer(mystery)) lead.push({id:'mys',cls:'mys',k:`Mystery · ${where(mystery)}`,short:cut(mystery.hook,70),
     more:`<p>${esc(mystery.hook)}</p><div class="btns"><button data-hunt="1" style="background:#fff;color:var(--coral)">Go find it</button></div>`});
-  if(show('all')&&place.road){const core=streetCore();if(core) c.push({id:'street',k:'Your street',dot:'var(--name)',short:`Who was "${core}"?`,
+  const facts=places.filter(p=>inLayer(p)&&p!==mystery&&p.fact&&p.title!==place.townTitle).sort((a,b)=>b.factScore-a.factScore||a.dist-b.dist).map(factCloud);
+  const animals=shows('all','wildlife')?wild.filter(a=>a.fact&&a!==wildRisk).sort((a,b)=>b.score-a.score).map(animalCloud):[];
+  const fos=fossils&&shows('deep','nature')?fossilCloud():null;
+  // first three clouds: the best place fact, plus something from the other worlds (fossils or animals)
+  if(facts.length) lead.push(facts.shift());
+  if(fos&&fossils[0].w>=5) lead.push(fos);
+  else if(animals.length) lead.push(animals.shift());
+  if(facts.length) lead.push(facts.shift());
+  if(shows('all','wildlife')) rest.push(...wildClouds());
+  if(shows('all','name')&&place.road){const core=streetCore();if(core) rest.push({id:'street',k:'Your street',dot:'var(--name)',short:`Who was "${core}"?`,
     more:`<p>You're on <b>${esc(place.road)}</b>. Street names are tiny monuments: usually a person, a family who owned the land, a lost landmark, or a place people traveled toward.</p><div class="btns">${streetLink(core)}</div>`})}
-  if(show('all')&&place.nameWhy?.length) c.push({id:'town',k:'Your town',dot:'var(--name)',short:`Why is it called ${place.town}?`,more:`<p>${place.nameWhy.map(esc).join(' ')}</p>`});
-  if(show('before')&&place.first?.length) c.push({id:'first',k:'Who was here first',dot:'var(--land)',short:`Who lived here before ${place.town||'the maps'}?`,
+  if(shows('all','name')&&place.nameWhy?.length) rest.push({id:'town',k:'Your town',dot:'var(--name)',short:`Why is it called ${place.town}?`,more:`<p>${place.nameWhy.map(esc).join(' ')}</p>`});
+  if(shows('before','native')&&place.first?.length) rest.push({id:'first',k:'Who was here first',dot:'var(--land)',short:`Who lived here before ${place.town||'the maps'}?`,
     more:place.first.map(s=>`<p>${esc(s)}</p>`).join('')+`<div class="btns"><a href="https://native-land.ca/" target="_blank" rel="noopener">Whose land is this?</a></div>`});
-  const facts=places.filter(p=>inLayer(p)&&p!==mystery&&p.fact&&p.title!==place.townTitle).sort((a,b)=>b.factScore-a.factScore||a.dist-b.dist);
-  const top=facts.slice(0,2);c.splice(mystery&&show(mystery.era)?1:0,0,...top.map(factCloud));
-  facts.slice(2).forEach(p=>c.push(factCloud(p)));
-  if(!facts.length&&busy) c.push({id:'wait',k:'Reading every article nearby…',short:'Looking for the strangest facts around you.',more:''});
-  if(rock&&show('deep')){const [n,unit,ctx]=ageText(rock.age);
-    c.push({id:'rock',cls:'deep',k:'Deep time · the ground itself',short:`The rock under you is ${n} ${unit}.`,
+  while(facts.length||animals.length){rest.push(...facts.splice(0,2));if(animals.length)rest.push(animals.shift())}
+  if(fos&&!lead.includes(fos)) rest.push(fos);
+  if(rock&&shows('deep','nature')){const [n,unit,ctx]=ageText(rock.age);
+    rest.push({id:'rock',cls:'deep',k:'Deep time · the ground itself',short:`The rock under you is ${n} ${unit}.`,
       more:`<p><b>${esc(n)} ${esc(unit)}.</b> ${rock.was?`When it formed, this spot was ${esc(rock.was)}.`:''} ${esc(ctx)}${rock.fossils?' Fossils are sealed in this layer.':''}</p><p style="opacity:.75;font-size:13px">${esc(rock.name)} · ${esc(rock.lith)}</p>`});}
+  const c=[...lead,...rest];
+  if(!c.length&&busy) c.push({id:'wait',k:'Reading every article nearby…',short:'Looking for the strangest facts around you.',more:''});
   return c;
 }
 function factCloud(p){
@@ -570,10 +701,14 @@ function renderClouds(){
   const c=cloudsData();
   el.className=showAll?'all':'peek';
   el.innerHTML=(c.length?c.map(x=>`<div class="cloud ${x.cls||''}${openCloud===x.id?' open':''}" data-cloud="${x.id}" role="button" tabindex="0" aria-expanded="${openCloud===x.id}">
-      <div class="k">${x.dot?`<span class="dot" style="background:${x.dot}"></span>`:''}${esc(x.k)}</div><div class="short">${esc(x.short)}</div>${x.spark?`<button class="spark mini" data-id="${x.spark}">${SPARK}Curious to learn more!</button>`:''}<div class="more">${x.more}</div></div>`).join('')
-    :`<div class="cloud"><div class="short">${busy?'Listening for stories…':'Nothing in this layer here.'}</div></div>`)
+      <div class="k">${x.dot?`<span class="dot" style="background:${x.dot}"></span>`:''}${esc(x.k)}</div><div class="short">${esc(x.short)}</div>${x.spark?`<button class="spark mini" data-id="${x.spark}">${SPARK}Curious to learn more!</button>`:x.sparkHref?`<a class="spark mini" href="${esc(x.sparkHref)}" target="_blank" rel="noopener">${SPARK}Curious to learn more!</a>`:''}<div class="more">${x.more}</div></div>`).join('')
+    :`<div class="cloud"><div class="short">${busy?'Listening for stories…':'Nothing like that recorded around here.'}</div></div>`)
     +(c.length>3?`<button class="more-pill" data-more>${showAll?'Hide':`More facts (${c.length-3})`}</button>`:'');
-  $('#layers').innerHTML=LAYERS.map(([k,l,bg])=>`<button data-layer="${k}" aria-pressed="${layer===k}">${bg?`<i style="background:${bg}"></i>`:''}${esc(l)}</button>`).join('');
+  const chip=(attr,k,l,bg,on,round)=>`<button ${attr}="${k}" aria-pressed="${on}">${bg?`<i style="background:${bg}${round?';border-radius:50%':''}"></i>`:''}${esc(l)}</button>`;
+  $('#layers').innerHTML=chip('data-topic','all','Everything',null,topic==='all'&&layer==='every')
+    +TOPICS.map(k=>chip('data-topic',k,label(k),CATS[k].color,topic===k,1)).join('')
+    +'<span class="sep" aria-hidden="true"></span>'
+    +ERAS.map(([k,l,bg])=>chip('data-layer',k,l,bg,layer===k)).join('');
   $('#hud').innerHTML=`<div class="top"><div style="flex:1;min-width:0"><h1>${esc(place.road||place.town||'…')}</h1><div class="facts">${[place.road&&place.town,elev!=null&&Math.round(elev)+' m above the sea',places.length&&places.length+' stories nearby'].filter(Boolean).map(esc).join(' · ')}</div></div>
     <button id="relocate" aria-label="Where am I">◎</button><button id="digHere">Explore here</button></div>`;
 }
@@ -614,13 +749,15 @@ function show(v){
 }
 let seq=0;
 async function dig(lat,lon){
-  seq++;here={lat,lon};place={};rock=null;elev=null;places=[];mystery=null;busy=1;
+  seq++;here={lat,lon};place={};rock=null;elev=null;places=[];mystery=null;wild=[];wildRisk=null;fossils=null;busy=1;
   openCloud=null;if($('#journal').classList.contains('on'))show('mapv');$('#dig').scrollTop=0;render();
   if(map){map.setView([lat,lon],16)}
   await Promise.allSettled([
     loadPlaces().then(render).then(loadFacts).then(render),
     loadPlace().then(render),
-    loadEarth().then(render)]);
+    loadEarth().then(render),
+    loadWildlife().then(render),
+    loadFossils().then(render)]);
   busy=0;render();
 }
 const DEMOS=[['Tallahassee',30.4383,-84.2807],['New Orleans',29.9584,-90.0644],['Rome',41.8902,12.4922],['Kyoto',35.0116,135.7681],['Edinburgh',55.9486,-3.1999]];
@@ -651,7 +788,8 @@ document.addEventListener('click',e=>{
   const dm=t.closest('[data-demo]');if(dm){const d=DEMOS[dm.dataset.demo];return dig(d[1],d[2])}
   const cl=t.closest('[data-cloud]');if(cl&&!t.closest('button,a')){toggleCloud(cl.dataset.cloud);return}
   if(t.closest('[data-more]')){showAll=!showAll;openCloud=null;renderClouds();drawPins();$('#clouds').scrollTop=0;return}
-  const ly=t.closest('[data-layer]');if(ly){layer=ly.dataset.layer;openCloud=null;renderClouds();drawPins();$('#clouds').scrollTop=0;return}
+  const tp=t.closest('[data-topic]');if(tp){const k=tp.dataset.topic;if(k==='all'){topic='all';layer='every'}else topic=topic===k?'all':k;openCloud=null;renderClouds();drawPins();$('#clouds').scrollTop=0;return}
+  const ly=t.closest('[data-layer]');if(ly){const k=ly.dataset.layer;layer=layer===k?'every':k;openCloud=null;renderClouds();drawPins();$('#clouds').scrollTop=0;return}
   const nv=t.closest('nav button');if(nv)return show(nv.dataset.v);
   if(t.closest('#relocate'))return locate();
   if(t.closest('#toMap'))return show('mapv');
